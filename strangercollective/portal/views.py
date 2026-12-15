@@ -3,9 +3,9 @@ import pathlib
 
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils._os import safe_join
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Deliverable, DownloadLog, Issue, Project, ProjectAccess
 
@@ -62,7 +62,22 @@ def project(request, code):
             groups.setdefault(d.group, []).append(d)
         order = ['Drawings', 'Schedules', '3D preview', '3D models', 'Other']
         issues.append({'issue': issue, 'groups': [(g, groups[g]) for g in order if g in groups]})
-    return render(request, 'portal/project.html', {'project': project, 'issues': issues})
+    can_publish = request.user.has_perm('portal.change_issue')
+    return render(request, 'portal/project.html', {
+        'project': project, 'issues': issues, 'can_publish': can_publish,
+        'n_clients': project.access.count() if can_publish else 0})
+
+
+@login_required
+@require_POST
+def publish_issue(request, issue_id):
+    """Publish (or hide again) an issue. Only for people allowed to change issues."""
+    if not request.user.has_perm('portal.change_issue'):
+        raise Http404
+    issue = get_object_or_404(Issue.objects.select_related('project'), pk=issue_id)
+    issue.published = request.POST.get('action') == 'publish'
+    issue.save(update_fields=['published'])
+    return redirect('portal:project', code=issue.project.code)
 
 
 def _deliverable_or_404(user, pk):

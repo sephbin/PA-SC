@@ -8,7 +8,16 @@
   <div class="card">
     <div class="card-head">
       <h2>Issue {{ row.issue.ref }} <span class="sub" style="font-size:14px;font-weight:400">&middot; {{ row.issue.date|date:"j M Y" }}</span></h2>
-      {% if not row.issue.published %}<span class="badge draft">Draft - hidden from clients</span>{% endif %}
+      <div class="pub">
+      {% if row.issue.published %}<span class="badge live">Published</span>{% else %}<span class="badge draft">Draft - hidden from clients</span>{% endif %}
+      {% if can_publish %}
+        <form method="post" action="{% url 'portal:publish_issue' row.issue.pk %}"{% if not row.issue.published %} onsubmit="return confirm('Publish issue {{ row.issue.ref }}? {{ n_clients }} client user{{ n_clients|pluralize }} on this project will be able to see it.')"{% endif %}>
+          {% csrf_token %}
+          {% if row.issue.published %}<button class="btn ghost" name="action" value="unpublish">Unpublish</button>
+          {% else %}<button class="btn" name="action" value="publish">Publish</button>{% endif %}
+        </form>
+      {% endif %}
+      </div>
     </div>
     {% if row.issue.note %}<p class="note">{{ row.issue.note }}</p>{% endif %}
     {% if row.issue.has_viewer %}

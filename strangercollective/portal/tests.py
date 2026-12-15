@@ -201,3 +201,60 @@ class PreviewTests(TestCase):
         self.assertIn(reverse('portal:preview', args=[self.pdf.pk]), html)
         self.assertNotIn(reverse('portal:preview', args=[self.xlsx.pk]), html)
         self.assertNotIn(reverse('portal:preview', args=[self.restricted.pk]), html)
+
+
+class PublishTests(TestCase):
+    def setUp(self):
+        self.project = Project.objects.create(code='PUB', name='Publish test')
+        self.issue = Issue.objects.create(project=self.project, ref='A', published=False)
+        self.url = reverse('portal:publish_issue', args=[self.issue.pk])
+        self.boss = User.objects.create_superuser('boss', 'b@example.com', 'pw-test-123')
+        self.client_user = User.objects.create_user('client', password='pw-test-123')
+        ProjectAccess.objects.create(user=self.client_user, project=self.project)
+
+    def test_superuser_publishes_and_unpublishes(self):
+        self.client.force_login(self.boss)
+        r = self.client.post(self.url, {'action': 'publish'})
+        self.assertRedirects(r, reverse('portal:project', args=['PUB']))
+        self.issue.refresh_from_db()
+        self.assertTrue(self.issue.published)
+        self.client.post(self.url, {'action': 'unpublish'})
+        self.issue.refresh_from_db()
+        self.assertFalse(self.issue.published)
+
+    def test_missing_or_odd_action_never_publishes(self):
+        self.client.force_login(self.boss)
+        self.client.post(self.url, {})
+        self.client.post(self.url, {'action': 'anything'})
+        self.issue.refresh_from_db()
+        self.assertFalse(self.issue.published)
+
+    def test_client_cannot_publish(self):
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.post(self.url, {'action': 'publish'}).status_code, 404)
+        self.issue.refresh_from_db()
+        self.assertFalse(self.issue.published)
+
+    def test_staff_without_issue_permission_cannot_publish(self):
+        staff = User.objects.create_user('staffer', password='pw-test-123', is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.post(self.url, {'action': 'publish'}).status_code, 404)
+        html = self.client.get(reverse('portal:project', args=['PUB'])).content.decode()
+        self.assertNotIn(self.url, html)
+
+    def test_anonymous_and_get_are_refused(self):
+        self.assertEqual(self.client.post(self.url, {'action': 'publish'}).status_code, 302)
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.issue.refresh_from_db()
+        self.assertFalse(self.issue.published)
+
+    def test_button_and_client_count_shown_to_publisher_only(self):
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse('portal:project', args=['PUB'])).content.decode()
+        self.assertIn(self.url, html)
+        self.assertIn('Publish', html)
+        self.assertIn('1 client user ', html)
+        self.client.force_login(self.client_user)  # draft is hidden from clients entirely
+        html = self.client.get(reverse('portal:project', args=['PUB'])).content.decode()
+        self.assertNotIn(self.url, html)

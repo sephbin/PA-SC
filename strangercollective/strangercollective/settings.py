@@ -20,8 +20,19 @@ REPOSITORY_ROOT = os.path.dirname(BASE_DIR)
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/2.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '#bajg@2@=@2)$+5ha3a(g-2&y+yj2yu(y&=zj-56l)jgnav((m'
+# Production key lives outside the repo: DJANGO_SECRET_KEY, or the file ~/.sc_secret_key (next to the checkout).
+# A throwaway key is only used when DEBUG is on (local development); see the end of this file.
+def _secret_key():
+	if os.environ.get('DJANGO_SECRET_KEY'):
+		return os.environ['DJANGO_SECRET_KEY']
+	key_file = os.path.join(os.path.dirname(REPOSITORY_ROOT), '.sc_secret_key')
+	if os.path.isfile(key_file):
+		with open(key_file) as fh:
+			return fh.read().strip()
+	return None
+
+
+SECRET_KEY = _secret_key()
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Off unless DJANGO_DEBUG=1 (or test_settings.py sets it for local development).
@@ -88,12 +99,11 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-	'corsheaders.middleware.CorsMiddleware',
-	'django.middleware.common.CommonMiddleware',
 	'django.middleware.security.SecurityMiddleware',
+	'corsheaders.middleware.CorsMiddleware',
 	'django.contrib.sessions.middleware.SessionMiddleware',
 	'django.middleware.common.CommonMiddleware',
-	# 'django.middleware.csrf.CsrfViewMiddleware',
+	'django.middleware.csrf.CsrfViewMiddleware',
 	'django.contrib.auth.middleware.AuthenticationMiddleware',
 	'django.contrib.messages.middleware.MessageMiddleware',
 	# 'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -195,4 +205,17 @@ except ImportError:
 
 # WAGTAIL_SITE_NAME = 'Stranger Collective CMS'
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
-APPEND_SLASH = False
+# Missing trailing slashes redirect to the slashed URL (e.g. /portal -> /portal/)
+APPEND_SLASH = True
+
+# HTTPS: PythonAnywhere terminates TLS and forwards the scheme in X-Forwarded-Proto
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = ['https://www.strangercollective.com', 'https://strangercollective.com']
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+if not SECRET_KEY:
+	if DEBUG:
+		SECRET_KEY = 'dev-only-insecure-key'
+	else:
+		raise RuntimeError('No SECRET_KEY: set DJANGO_SECRET_KEY or create ~/.sc_secret_key')

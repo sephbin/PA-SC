@@ -62,7 +62,6 @@ def createAdminModel(parentClass):
 				adminOb = parentAdmin
 			admin.site.register(subclass, adminOb)
 		except: pass
-		print(subclass.__subclasses__())
 		if subclass.__subclasses__():
 			createAdminModel(subclass)
 

@@ -283,8 +283,6 @@ def serializePortrait(ob):
 	return retOb
 @csrf_exempt
 def galleryPost(request):
-	print(request.FILES["image"])
-	print(request.POST)
 	kwargs = dict(request.POST)
 	remKeys = []
 	newDict = {}
@@ -296,7 +294,6 @@ def galleryPost(request):
 		del kwargs[k]
 	kwargs.update(newDict)
 
-	print(portrait.objects.filter(alternateId = kwargs["alternateId"]).count())
 	if portrait.objects.filter(alternateId = kwargs["alternateId"]).count() < 4:
 		kwargs["image"] = image=request.FILES["image"]
 		newPortait = portrait(**kwargs).save()

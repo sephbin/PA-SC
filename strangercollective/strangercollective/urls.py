@@ -17,7 +17,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 # from wagtail.admin import urls as wagtailadmin_urls
 # from wagtail.core import urls as wagtail_urls
@@ -47,6 +47,7 @@ urlpatterns = [
 	path(r'muninn/', include('muninn.urls')),
 	path(r'mimir/', include('mimir.urls')),
 	path('portal/', include('portal.urls')),
+	path('', RedirectView.as_view(pattern_name='portal:dashboard', permanent=False)),
 	# path(r'', include('home.urls')),
 	# path('cms/', include(wagtailadmin_urls)),
 	# path('documents/', include(wagtaildocs_urls)),

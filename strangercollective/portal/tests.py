@@ -123,3 +123,27 @@ class PortalTests(TestCase):
         self.assertEqual(Issue.objects.count(), 1)
         self.assertEqual(self.issue.deliverables.count(), 4)
         self.assertTrue(Issue.objects.get(pk=self.issue.pk).published)
+
+
+class SiteWiringTests(TestCase):
+    def test_root_redirects_to_portal(self):
+        r = self.client.get('/')
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r['Location'], '/portal/')
+
+    def test_missing_trailing_slash_redirects(self):
+        for path in ('/portal', '/admin'):
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 301, path)
+            self.assertEqual(r['Location'], path + '/')
+
+    def test_login_post_requires_csrf_token(self):
+        User.objects.create_user('someone', password='pw-test-123')
+        strict = self.client_class(enforce_csrf_checks=True)
+        r = strict.post(reverse('portal:login'), {'username': 'someone', 'password': 'pw-test-123'})
+        self.assertEqual(r.status_code, 403)
+        # with a token from the login page the same post succeeds
+        token = strict.get(reverse('portal:login')).cookies['csrftoken'].value
+        r = strict.post(reverse('portal:login'),
+                        {'username': 'someone', 'password': 'pw-test-123', 'csrfmiddlewaretoken': token})
+        self.assertEqual(r.status_code, 302)

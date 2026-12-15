@@ -6,24 +6,6 @@ import sys
 class parentViewSet(viewsets.ModelViewSet):
 	pass
 
-print("HELLO!")
-print(parentModel.__subclasses__())
-for subclass in parentModel.__subclasses__():
-	print("Hello")
-	try:
-		vsName = str(subclass.__name__)+"_viewSet"
-		serName = str(subclass.__name__)+"_serializer"
-		vsOb = getattr(sys.modules[__name__], vsName)
-		qs = subclass.objects.filter(enabled=True)
-		ser = getattr(sys.modules[__name__], serName)
-		# vsOb.queryset = qs
-		print(vsName)
-		# test = type(vsName, (parentViewSet,),{"queryset":qs, "serializer_class":ser,})
-		print(test)
-		# globals()[vsName]
-	except Exception as e:
-		print(e)
-		pass
 class geometry_viewset(viewsets.ModelViewSet):
 	queryset = geometry.objects.filter(enabled=True)
 	serializer_class = geometry_serializer

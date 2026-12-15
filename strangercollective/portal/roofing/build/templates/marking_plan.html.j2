@@ -3,31 +3,44 @@
 {% include "_style.css.j2" %}
 @page{size:{{ paper_w }}mm {{ paper_h }}mm;margin:0}
 .page{position:relative;width:{{ paper_w }}mm;height:{{ paper_h }}mm;page-break-after:always;overflow:hidden;background:#fff}
-.frame{position:absolute;left:20mm;top:12mm;width:801mm;height:480mm;border:.5mm solid #000;display:flex;align-items:center;justify-content:center}
+.frame{position:absolute;left:9.9mm;top:10mm;width:821.2mm;height:480mm;border:.5mm solid #000;display:flex;align-items:center;justify-content:center}
 .zone-svg .sheet{fill:none;stroke:#000;stroke-width:calc(.18mm * var(--k,1))}
 .zone-svg .end1{stroke:var(--end1)}.zone-svg .end2{stroke:var(--end2)}
 .zone-svg line{stroke-width:.5px;vector-effect:non-scaling-stroke;stroke-width:.35mm}
 .zone-svg .sheet{vector-effect:non-scaling-stroke;stroke-width:.18mm}
-.zone-svg .pg{font-family:Arial,sans-serif;font-weight:700;fill:#000}
+.zone-svg .pg{font-family:Arial,sans-serif;font-weight:700;fill:#000;stroke:#fff;stroke-width:.35mm;paint-order:stroke}
 .zone-svg .lbl{font-family:Consolas,monospace;fill:#000}
 .zone-svg line.guide{stroke:#D97757;stroke-width:.9mm;stroke-dasharray:6mm 2mm;vector-effect:non-scaling-stroke}
+.zone-svg .zl{font-family:Arial,sans-serif;font-weight:700;stroke:#fff;stroke-width:.6mm;paint-order:stroke}
 .zone-svg .glbl{font-family:Arial,sans-serif;font-weight:700;fill:#D97757}
-.tb{position:absolute;left:20mm;top:496mm;width:801mm;height:78mm;border:.5mm solid #000;display:grid;grid-template-columns:1fr 3fr 2fr;font-size:5mm}
-.tb>div{padding:4mm 6mm;border-right:.5mm solid #000}.tb>div:last-child{border-right:0}
-.tb h1{margin:0;font-size:9mm;background:#000;color:#fff;padding:3mm 5mm;display:inline-block}
-.tb .zone{font-size:8mm;font-weight:700}.tb .meta{margin-top:6mm;font-size:4.2mm;line-height:1.5}
-.logos{display:flex;flex-direction:column;gap:3mm;font-weight:800}
+.frame{height:520mm}
+:root{--p:.35278mm}                                  /* 1 pt of the original PDF title block */
+.tb{position:absolute;left:0;top:{{ paper_h - 163.78 * 0.35278 }}mm;width:{{ paper_w }}mm;height:calc(163.78 * var(--p));background:url(data:image/svg+xml;base64,{{ titleblock_b64 }}) 0 0/100% 100% no-repeat;font-family:"Roboto Mono",Consolas,"Courier New",monospace;color:#000}
+.tb>*{position:absolute;white-space:nowrap;line-height:1}
+.tb .proj{left:calc(1320 * var(--p));top:calc(21 * var(--p));width:calc(705 * var(--p));height:calc(36 * var(--p));background:#000;color:#fff;font-size:calc(26 * var(--p));padding:calc(7 * var(--p)) 0 0 calc(8 * var(--p));box-sizing:border-box;overflow:hidden}
+.tb .dwg{left:calc(2055 * var(--p));top:calc(22 * var(--p));font-size:calc(19 * var(--p))}
+.tb .sub{left:calc(2055 * var(--p));top:calc(48 * var(--p));width:calc(290 * var(--p));font-size:calc(9 * var(--p));line-height:1.35;white-space:normal}
+.tb .sheetno{left:calc(1350 * var(--p));width:calc(520 * var(--p));text-align:right;top:calc(90 * var(--p));font-size:calc(9 * var(--p))}
+.tb .scale{left:calc(1940 * var(--p));top:calc(108 * var(--p));font-size:calc(12 * var(--p))}
+.tb .datebox{left:calc(2047 * var(--p));top:calc(107 * var(--p));width:calc(167 * var(--p));height:calc(17 * var(--p));border-top:.25mm solid #000;border-left:.25mm solid #000;box-sizing:border-box}
+.tb .datelbl{left:calc(2049.5 * var(--p));top:calc(108.5 * var(--p));font-size:calc(5 * var(--p))}
+.tb .dateval{left:calc(2062 * var(--p));top:calc(109 * var(--p));font-size:calc(12 * var(--p))}
+.tb .abn{left:calc(2206 * var(--p));top:calc(124 * var(--p));font-size:calc(5 * var(--p))}
 .legend{position:absolute;right:32mm;top:20mm;font-size:4.2mm;background:#fff;padding:2mm 3mm}
 .legend i{display:inline-block;width:14mm;height:0;border-top:.7mm solid;vertical-align:middle;margin-right:3mm}
 </style></head><body>
 {% for z, pg in all_pages %}
 <section class="page">
   <div class="frame">{{ pg.svg|safe }}</div>
-  <div class="legend"><div><i style="border-color:var(--end1)"></i>Sheet End 1</div><div><i style="border-color:var(--end2)"></i>Sheet End 2</div>{% if issue.guides %}<div><i style="border-color:#D97757;border-top-style:dashed"></i>Interim rafter guide</div>{% endif %}</div>
+  <div class="legend"><div><i style="border-color:var(--end1)"></i>Sheet End 1</div><div><i style="border-color:var(--end2)"></i>Sheet End 2</div>{% if pg.kind == "roofplan" %}<div><b>A-T</b>&nbsp; Roof zone: one colour per zone (sheet numbers start with the zone letter)</div><div>Light / dark&nbsp; Sections within a zone alternate</div><div><b>2-{{ pg.of }}</b>&nbsp; Sheet that shows that section in detail</div>{% endif %}{% if issue.guides %}<div><i style="border-color:#D97757;border-top-style:dashed"></i>Interim rafter guide</div>{% endif %}</div>
   <div class="tb">
-    <div class="logos"><span>FIELDERS</span><span>BLUESCOPE</span><span>STRANGER COLLECTIVE</span></div>
-    <div><h1>{{ project.name }}</h1><div class="meta">{{ iss.note }}<br>Product: {{ issue.product }} &nbsp;|&nbsp; {{ pg.count }} sheets, {{ pg.types }} cut types<br>Dimensions in millimetres. Verify on site.</div></div>
-    <div><div class="zone">{{ pg.title|upper }}</div><div class="meta">{{ pg.sub }}<br>1:{{ pg.scale }} @ A1 &nbsp;|&nbsp; Sheet {{ pg.no }} of {{ pg.of }} &nbsp;|&nbsp; Issue {{ iss.id }} &nbsp;|&nbsp; {{ iss.date }}<br>Stranger Collective Pty. Ltd.</div></div>
+    <div class="proj">{{ project.name }}</div>
+    <div class="dwg">{{ pg.title|upper }}</div>
+    <div class="sub">{{ pg.sub }}<br>{{ pg.count }} sheets, {{ pg.types }} cut types</div>
+    <div class="sheetno">Sheet {{ pg.no }} of {{ pg.of }} | Issue {{ iss.id }}</div>
+    <div class="scale">1:{{ pg.scale }} @ A1</div>
+    <div class="datebox"></div><div class="datelbl">Date</div><div class="dateval">{{ iss.date_dmy }}</div>
+    <div class="abn">Stranger Collective Pty. Ltd. ABN 81 207 907 554</div>
   </div>
   {% if issue.synthetic %}<div class="watermark">TEST DATA</div>{% endif %}
 </section>

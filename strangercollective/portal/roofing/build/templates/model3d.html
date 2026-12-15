@@ -42,19 +42,24 @@
   <div class="sub">__SUB__</div>
   <h2>Roof sheets</h2>
   <div id="zones"></div>
+  <label class="row"><input type="checkbox" id="showClips" checked><span class="sw" style="background:#fff"></span>Roof clips<span class="n">__NCLIPS__</span></label>
+  <label class="row" id="clipBigRow"><input type="checkbox" id="clipBig" checked><span class="sw" style="background:none"></span>Draw clips 5x size</label>
   <label class="row"><input type="checkbox" id="showGuides" checked><span class="sw" style="background:#D97757"></span>Interim rafter guides<span class="n">__NGUIDES__</span></label>
+  <label class="row"><input type="checkbox" id="showFails" checked><span class="sw" style="background:#FF1744"></span>Sheets failing QA<span class="n">__NFAILS__</span></label>
   <div class="cut"><span>Opacity</span><input id="op" type="range" min="15" max="100" value="85"></div>
   <input type="text" id="find" placeholder="Find a sheet, e.g. A045" style="margin-top:8px">
+  <div id="steelbox" __STEELHIDE__>
   <h2>Steel (IFC)</h2>
   <div id="layers"></div>
   <input type="text" id="findSteel" placeholder="Find steel by mark / GUID, Enter" style="margin-top:6px">
   <div id="steelload"></div>
+  </div>
   <div class="btns">
     <button data-v="iso">Iso</button><button data-v="plan">Plan</button>
     <button data-v="front">Front</button><button data-v="side">Side</button><button data-v="extents" title="Ctrl+Shift+E">Extents</button>
   </div>
   <label class="row"><input type="checkbox" id="zoomCursor" checked>Zoom to cursor</label>
-  <div class="sub" style="margin:8px 0 0"><b>Rhino controls</b><br>Left-click: select steel (Ctrl+click adds)<br>Right-drag: rotate<br>Shift + right-drag: pan<br>Ctrl + right-drag: zoom<br>Wheel: zoom<br>Middle-drag: pan<br>Ctrl+Shift+E: zoom extents<br>Touch: drag to rotate, pinch to zoom and pan.<br><br> Sheets sit on the purlin top of steel plus 27 mm of ply. Hover a sheet for its number.</div>
+  <div class="sub" style="margin:8px 0 0"><b>Rhino controls</b><br>Left-click: select steel (Ctrl+click adds)<br>Right-drag: rotate<br>Shift + right-drag: pan<br>Ctrl + right-drag: zoom<br>Wheel: zoom<br>Middle-drag: pan<br>Ctrl+Shift+E: zoom extents<br>Touch: drag to rotate, pinch to zoom and pan.<br><br> __SURFNOTE__ Hover a sheet for its number.</div>
 </div>
 <div id="sel" hidden>
   <h2 style="margin-top:0">Selected steel <span id="selN" class="n"></span></h2>
@@ -68,6 +73,10 @@ import * as THREE from './3d/lib/three.module.js';
 import {GLTFLoader} from './3d/lib/GLTFLoader.js';
 
 const GUIDES = __GUIDES__;           // [id, x1,y1,z1, x2,y2,z2] interim rafter guide lines (shared sheet seams)
+const FAILS = __FAILS__;             // sheet id -> QA failure messages
+const ZONECOL = __ZONECOL__;         // zone -> [Material 100, 200, 600]
+const CLIPS = __CLIPS__;             // [x, y, z, nx, ny, nz, tx, ty, tz] roof clips (one per position), model mm; normal up off the roof, t = along the sheet (End 1 to End 2)
+const CLIP_MM = __CLIPSIZE__;        // clip square size, mm
 const SHEETS = __SHEETS__;           // [id, zone, x1,y1,z1, x2,y2,z2, x3,y3,z3, x4,y4,z4] in model mm
 // Grasshopper/Rhino mm -> the steel model's frame (metres, Y up, re-centred): see the offsets recorded in the build
 const OFF = __OFFSET__;
@@ -89,9 +98,9 @@ const P = (x,y,z) => new THREE.Vector3(x/1000+OFF[0], z/1000+OFF[2], -(y/1000+OF
 
 // ---- sheets: one quad per sheet (two triangles), edges as lines
 const pos = [], col = [], lines = [], sheetOfTri = [];
-const ZONES = [...new Set(SHEETS.map(s => s[1]))];       // in order across the roof; neighbouring zones alternate teal / amber
-const PAL = [[new THREE.Color('#3fb4a3'), new THREE.Color('#2f8f81')], [new THREE.Color('#e3b341'), new THREE.Color('#c1942c')]];
-const zoneCol = z => PAL[ZONES.indexOf(z) % 2];
+const ZONES = [...new Set(SHEETS.map(s => s[1]))];       // in order across the roof
+const zoneCol = z => [new THREE.Color(ZONECOL[z][0]), new THREE.Color(ZONECOL[z][1])];   // same Material colours as the marking plans
+const FAILCOL = new THREE.Color('#FF1744');
 const zoneOn = new Set(ZONES);
 const byId = {};
 SHEETS.forEach((s, i) => {
@@ -107,6 +116,14 @@ const sg = new THREE.BufferGeometry();
 sg.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
 sg.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
 sg.computeVertexNormals();
+function recolour(){                                    // zone colours, with QA failures in red when switched on
+  const showF = document.getElementById('showFails').checked, a = sg.attributes.color;
+  SHEETS.forEach((s,i) => {
+    const c = (showF && FAILS[s[0]]) ? FAILCOL : zoneCol(s[1])[i%2];
+    for (let k=0;k<6;k++) a.setXYZ(i*6+k, c.r, c.g, c.b);
+  });
+  a.needsUpdate = true;
+}
 const sMat = new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.55, metalness:.25, transparent:true, opacity:.85, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
 const sheetMesh = new THREE.Mesh(sg, sMat); scene.add(sheetMesh);
 const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines,3));
@@ -120,6 +137,24 @@ for (const g of GUIDES) {
   m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.normalize()); m.name = g[0];
   guideGroup.add(m);
 }
+// roof clips: one flat square per clip, normal to the roof, lifted 2 mm off the sheets so they do not z-fight
+const clipMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color:0xffffff, side:THREE.DoubleSide}), Math.max(CLIPS.length, 1));
+clipMesh.count = CLIPS.length; scene.add(clipMesh);
+function placeClips(k) {
+  const m = new THREE.Matrix4(), s = CLIP_MM / 1000 * k, one = new THREE.Vector3(1, 1, 1);
+  const V = (a, b, c) => new THREE.Vector3(a, c, -b);                           // model (x,y,z) -> scene (x,z,-y)
+  CLIPS.forEach((c, i) => {
+    const z = V(c[3], c[4], c[5]).normalize(), x = V(c[6], c[7], c[8]).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+    m.makeBasis(x.multiplyScalar(s), y.multiplyScalar(s), z);                    // square's sides run along and across the sheet
+    m.setPosition(P(c[0], c[1], c[2]).addScaledVector(z, .002 + .0005 * k));
+    clipMesh.setMatrixAt(i, m);
+  });
+  clipMesh.instanceMatrix.needsUpdate = true;
+}
+placeClips(5);
+document.getElementById('showClips').onchange = e => clipMesh.visible = e.target.checked;
+document.getElementById('clipBig').onchange = e => placeClips(e.target.checked ? 5 : 1);
+if (!CLIPS.length) { document.getElementById('showClips').parentElement.style.display = 'none'; document.getElementById('clipBigRow').style.display = 'none'; }
 document.getElementById('showGuides').onchange = e => guideGroup.visible = e.target.checked;
 if (!GUIDES.length) document.getElementById('showGuides').parentElement.style.display = 'none';
 
@@ -139,6 +174,9 @@ for (const z of ZONES) {
 }
 document.getElementById('op').oninput = e => { const v=+e.target.value/100; sMat.opacity=v; sMat.transparent = v<1; sMat.depthWrite = v>=.99; };
 applyZones();
+document.getElementById('showFails').onchange = recolour;
+if (!Object.keys(FAILS).some(k => k in byId)) document.getElementById('showFails').parentElement.style.display = 'none';
+recolour();
 
 // ---- hover / find
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById('tip');
@@ -150,7 +188,7 @@ canvas.addEventListener('pointermove', e => {
   if (hit && hit.faceIndex != null) {
     const idx = sg.index ? sg.index.getX(hit.faceIndex*3) : hit.faceIndex*3;
     const s = SHEETS[Math.floor(idx/6)];
-    tip.textContent = s[0] + '  (zone ' + s[1] + ')'; tip.style.display='block';
+    tip.textContent = s[0] + '  (zone ' + s[1] + ')' + (FAILS[s[0]] ? '  QA: ' + FAILS[s[0]].join('; ') : ''); tip.style.display='block';
     tip.style.left = (e.clientX+14)+'px'; tip.style.top = (e.clientY+14)+'px';
   } else tip.style.display = 'none';
 });
@@ -257,7 +295,7 @@ window.__groups = groups;
 // GLTFLoader sanitises node names (spaces -> _, '/' removed), so look layers up by the sanitised name too
 const gm = n => groups[n] || groups[THREE.PropertyBinding.sanitizeNodeName(n)];
 let ELEM = null;
-if (q.get('steel') !== '0') {
+if (q.get('steel') !== '0' && __HASSTEEL__) {
   const note = document.getElementById('steelload'); note.textContent = 'Loading steel model...';
   new GLTFLoader().load('3d/amphitheatre.glb', gltf => {
     const root = gltf.scene; scene.add(root);

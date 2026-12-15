@@ -11,14 +11,19 @@ tr.zone td{background:#eee;font-weight:700;text-align:left}
 </style></head><body>
 {% if issue.synthetic %}<div class="watermark">TEST DATA</div>{% endif %}
 <h1>{{ project.name }} - Cutting list</h1>
-<div class="note">Issue {{ iss.id }} &nbsp;|&nbsp; {{ iss.date }} &nbsp;|&nbsp; {{ issue.product }} &nbsp;|&nbsp; widths {{ issue.rules.min_width_mm|int }}-{{ issue.rules.max_width_mm|int }} mm &nbsp;|&nbsp; clips at {{ issue.rules.clip_spacing_mm|int }} mm &nbsp;|&nbsp; Stranger Collective Pty. Ltd.</div>
+<div class="note">Issue {{ iss.id }} &nbsp;|&nbsp; {{ iss.date }} &nbsp;|&nbsp; {{ issue.product }} &nbsp;|&nbsp; widths {{ issue.rules.min_width_mm|int }}-{{ issue.rules.max_width_mm|int }} mm &nbsp;|&nbsp; clips {% if iss.clip_mode == 'equal' %}at equal spacing, max {{ issue.rules.clip_spacing_mm|int }} mm c/c{% else %}at {{ issue.rules.clip_spacing_mm|int }} mm{% endif %} &nbsp;|&nbsp; Stranger Collective Pty. Ltd.</div>
 <h2>Cut types</h2>
-<table><tr><th>Cut type</th><th>Qty</th><th>Length (mm)</th><th>End 1 width (mm)</th><th>End 2 width (mm)</th><th>Clips each</th><th>Clips total</th></tr>
+<table><tr><th>Cut type</th><th>Qty</th><th>Length (mm)</th><th>End 1 width (mm)</th><th>End 2 width (mm)</th>{% if issue.clip_total is not defined %}<th>Clips each</th><th>Clips total</th>{% endif %}</tr>
 {% set cur = namespace(z='') %}
-{% for t in cut_types %}{% if t.zone != cur.z %}{% set cur.z = t.zone %}<tr class="zone"><td colspan="7">Zone {{ t.zone }}</td></tr>{% endif %}
-<tr><td>{{ t.type }}</td><td>{{ t.qty }}</td><td>{{ t.length_mm|round|int }}</td><td>{{ t.w1_mm|round|int }}</td><td>{{ t.w2_mm|round|int }}</td><td>{{ t.clips_each }}</td><td>{{ t.clips_total }}</td></tr>{% endfor %}
-<tr><td><b>Total</b></td><td><b>{{ issue.sheets|length }}</b></td><td></td><td></td><td></td><td></td><td><b>{{ cut_types|sum(attribute='clips_total') }}</b></td></tr></table>
+{% for t in cut_types %}{% if t.zone != cur.z %}{% set cur.z = t.zone %}<tr class="zone"><td colspan="{{ 5 if issue.clip_total is defined else 7 }}">Zone {{ t.zone }}</td></tr>{% endif %}
+<tr><td>{{ t.type }}</td><td>{{ t.qty }}</td><td>{{ t.length_mm|round|int }}</td><td>{{ t.w1_mm|round|int }}</td><td>{{ t.w2_mm|round|int }}</td>{% if issue.clip_total is not defined %}<td>{{ t.clips_each }}</td><td>{{ t.clips_total }}</td>{% endif %}</tr>{% endfor %}
+<tr><td><b>Total</b></td><td><b>{{ issue.sheets|length }}</b></td><td></td><td></td><td></td>{% if issue.clip_total is not defined %}<td></td><td><b>{{ cut_types|sum(attribute='clips_total') }}</b></td>{% endif %}</tr></table>
+{% if issue.clip_total is defined %}<h2>Roof clips</h2>
+<div class="note">{{ issue.rules.clip_size_mm|default(40)|int }} x {{ issue.rules.clip_size_mm|default(40)|int }} mm, normal to the roof surface, {% if iss.clip_mode == 'equal' %}on every seam, spaced equally at no more than {{ issue.rules.clip_spacing_mm|int }} mm centres, with a clip near each end of the sheet so there is no cantilever.{% else %}on every seam at {{ issue.rules.clip_spacing_mm|int }} mm centres measured from the apex beam (End 2 arch).{% endif %} A seam is shared by the two sheets either side, so the clips are counted once.</div>
+<table><tr><th>Zone</th><th>Seams</th><th>Clips</th></tr>
+{% for z, v in issue.clip_zones.items() %}<tr><td>{{ z }}</td><td>{{ v.seams }}</td><td>{{ v.clips }}</td></tr>{% endfor %}
+<tr><td><b>Total</b></td><td></td><td><b>{{ issue.clip_total }}</b></td></tr></table>{% endif %}
 <h2>Sheet schedule</h2>
-<table><tr><th>Sheet</th><th>Cut type</th><th>Length (mm)</th><th>End 1 (mm)</th><th>End 2 (mm)</th><th>Clips</th></tr>
-{% for s in issue.sheets %}<tr><td>{{ s.id }}</td><td>{{ s.type }}</td><td>{{ s.length_mm|round|int }}</td><td>{{ s.w1_mm|round|int }}</td><td>{{ s.w2_mm|round|int }}</td><td>{{ s.clips }}</td></tr>{% endfor %}</table>
+<table><tr><th>Sheet</th><th>Cut type</th><th>Length (mm)</th><th>End 1 (mm)</th><th>End 2 (mm)</th>{% if issue.clip_total is defined %}<th>Clips, left seam</th><th>Clips, right seam</th>{% else %}<th>Clips</th>{% endif %}</tr>
+{% for s in issue.sheets %}<tr><td>{{ s.id }}</td><td>{{ s.type }}</td><td>{{ s.length_mm|round|int }}</td><td>{{ s.w1_mm|round|int }}</td><td>{{ s.w2_mm|round|int }}</td>{% if issue.clip_total is defined %}<td>{{ s.clips_l }}</td><td>{{ s.clips_r }}</td>{% else %}<td>{{ s.clips }}</td>{% endif %}</tr>{% endfor %}</table>
 </body></html>

@@ -120,3 +120,6 @@ strangercollective/portal/roofing/site/
 strangercollective/portal/roofing/issues/
 strangercollective/portal/roofing/gh/
 strangercollective/portal/roofing/ifc/
+
+# title block drawing carries client/third-party logos
+strangercollective/portal/roofing/build/assets/

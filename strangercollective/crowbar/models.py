@@ -154,7 +154,7 @@ class parentModel(models.Model):
 						d = coolUpdate(d, newdata)
 					except:	pass
 				elif step == "itemsInheritance":
-					items = self.muninn_dev_item_related.filter(enabled=True) if hasattr(self, 'muninn_dev_item_related') else []
+					items = []   # was muninn_dev's item relation; muninn_dev is retired (replaced by perseus)
 					print(">>>>>>>>>", items)
 					for i in items:
 						try:

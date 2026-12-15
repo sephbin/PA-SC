@@ -54,8 +54,5 @@ urlpatterns = [
 	
 ]+ static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
-if getattr(settings, 'HAS_MUNINN_DEV', False):
-    urlpatterns.append(path('muninn_dev/', include('muninn_dev.urls')))
-
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

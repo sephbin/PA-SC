@@ -87,12 +87,6 @@ INSTALLED_APPS = [
 
 ]
 
-# muninn_dev is a separate (Cox) repository cloned into this folder for local work. It is not part of this
-# repo, so it is only loaded when present (never on PythonAnywhere).
-HAS_MUNINN_DEV = os.path.isdir(os.path.join(BASE_DIR, 'muninn_dev'))
-if HAS_MUNINN_DEV:
-	INSTALLED_APPS.append('muninn_dev')
-
 MIDDLEWARE = [
 	'corsheaders.middleware.CorsMiddleware',
 	'django.middleware.common.CommonMiddleware',

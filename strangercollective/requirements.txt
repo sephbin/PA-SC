@@ -1,6 +1,7 @@
 # Runtime dependencies for the Stranger Collective site (PythonAnywhere, Python 3.10).
-# Django 5.2 LTS is the newest release that supports Python 3.10.
-Django>=5.2,<5.3
+# Django 4.2 LTS while the PythonAnywhere database is MySQL 5.7 (Django 5.x needs MySQL 8.0.11+).
+# After PythonAnywhere migrates the DB to MySQL 8.0, change this to: Django>=5.2,<5.3
+Django>=4.2,<4.3
 mysqlclient>=2.2
 djangorestframework>=3.15
 djangorestframework-csv>=3.0

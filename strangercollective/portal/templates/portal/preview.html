@@ -1,18 +1,14 @@
 {% extends 'portal/base.html' %}
 {% block title %}{{ d.title }}{% endblock %}
+{% block bodyclass %}viewer{% endblock %}
+{% block nav %}
+<a class="crumb" href="{% url 'portal:project' project.code %}">&larr; {{ project.name }}</a>
+<div class="doc"><b>{{ d.title }}</b><small>{{ d.issue }}{% if d.size %} &middot; {{ d.size|filesizeformat }}{% endif %}</small></div>
+{% endblock %}
+{% block navright %}
+<a class="btn ghost" href="{% url 'portal:preview_file' d.pk %}" target="_blank" rel="noopener">Open in new tab</a>
+<a class="btn" href="{% url 'portal:download' d.pk %}">Download</a>
+{% endblock %}
 {% block content %}
-<p class="sub"><a href="{% url 'portal:project' project.code %}">&larr; {{ project.name }}</a></p>
-<div class="card-head" style="margin-bottom:12px">
-  <div>
-    <h1 style="font-size:20px">{{ d.title }}</h1>
-    <p class="sub" style="margin:0">{{ d.issue }}{% if d.size %} &middot; {{ d.size|filesizeformat }}{% endif %}</p>
-  </div>
-  <div>
-    <a class="btn ghost" href="{% url 'portal:preview_file' d.pk %}" target="_blank" rel="noopener">Open in new tab</a>
-    <a class="btn" href="{% url 'portal:download' d.pk %}">Download</a>
-  </div>
-</div>
-<iframe src="{% url 'portal:preview_file' d.pk %}#view=FitH" title="{{ d.title }}"
-        style="width:100%;height:80vh;min-height:480px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
-<p class="sub" style="font-size:13px">If the preview doesn't appear on your device, use <em>Open in new tab</em> or <em>Download</em>.</p>
+<iframe src="{% url 'portal:preview_file' d.pk %}#view=FitH" title="{{ d.title }}"></iframe>
 {% endblock %}

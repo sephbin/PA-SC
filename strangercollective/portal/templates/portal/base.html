@@ -15,6 +15,19 @@
   header form{margin:0}
   header button{background:none;border:1px solid #555;color:#ddd;border-radius:5px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
   header button:hover{border-color:var(--accent);color:#fff}
+  header .crumb{color:#bbb;font-size:14px;white-space:nowrap}
+  header .crumb:hover{color:#fff}
+  header .doc{min-width:0;line-height:1.25}
+  header .doc b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header .doc small{color:#aaa;font-size:12px}
+  header .btn{padding:5px 12px;font-size:13px;white-space:nowrap}
+  header .btn.ghost{background:none;color:#ddd;border:1px solid #555}
+  header .btn.ghost:hover{border-color:var(--accent);color:#fff;filter:none}
+  body.viewer{height:100vh;height:100dvh;display:flex;flex-direction:column}
+  body.viewer header{flex-wrap:wrap;gap:10px 16px;padding:10px 16px}
+  body.viewer main{max-width:none;width:100%;margin:0;padding:0;flex:1;min-height:0}
+  @media (max-width:640px){body.viewer header .brand,body.viewer header .who{display:none}body.viewer header .sp{display:none}body.viewer header .doc{flex:1 1 100%;order:3}}
+  body.viewer iframe{display:block;width:100%;height:100%;border:0;background:#fff}
   main{max-width:920px;margin:0 auto;padding:28px 20px 60px}
   h1{font-size:24px;margin:0 0 4px}
   h2{font-size:18px;margin:0}
@@ -38,12 +51,14 @@
   .empty{color:var(--mute);padding:30px 0;text-align:center}
 </style>
 </head>
-<body>
+<body class="{% block bodyclass %}{% endblock %}">
 <header>
   <a class="brand" href="{% url 'portal:dashboard' %}">Stranger Collective &middot; Delivery portal</a>
+  {% block nav %}{% endblock %}
   <span class="sp"></span>
+  {% block navright %}{% endblock %}
   {% if user.is_authenticated %}
-    <span class="sub" style="color:#aaa;font-size:13px">{{ user.get_username }}</span>
+    <span class="sub who" style="color:#aaa;font-size:13px">{{ user.get_username }}</span>
     <form method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button>Sign out</button></form>
   {% endif %}
 </header>

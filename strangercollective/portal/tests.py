@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import DownloadLog, Issue, Project, ProjectAccess
+from .models import Deliverable, DownloadLog, Issue, Project, ProjectAccess
 
 User = get_user_model()
 
@@ -147,3 +147,57 @@ class SiteWiringTests(TestCase):
         r = strict.post(reverse('portal:login'),
                         {'username': 'someone', 'password': 'pw-test-123', 'csrfmiddlewaretoken': token})
         self.assertEqual(r.status_code, 302)
+
+
+class PreviewTests(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self._ov = override_settings(PORTAL_PRIVATE_ROOT=self._tmp.name)
+        self._ov.enable()
+        self.addCleanup(self._ov.disable)
+        self.addCleanup(self._tmp.cleanup)
+        from django.core.files.base import ContentFile
+        self.project = Project.objects.create(code='PRV', name='Preview test')
+        self.issue = Issue.objects.create(project=self.project, ref='A', published=True)
+        self.pdf = Deliverable(issue=self.issue, title='Plans')
+        self.pdf.file.save('plans.pdf', ContentFile(b'%PDF-1.4 test'))
+        self.xlsx = Deliverable(issue=self.issue, title='Schedule')
+        self.xlsx.file.save('cut.xlsx', ContentFile(b'x'))
+        self.restricted = Deliverable(issue=self.issue, title='Secret', restricted=True)
+        self.restricted.file.save('secret.pdf', ContentFile(b'%PDF-1.4 secret'))
+        self.client_user = User.objects.create_user('client', password='pw-test-123')
+        ProjectAccess.objects.create(user=self.client_user, project=self.project)
+
+    def test_requires_login(self):
+        r = self.client.get(reverse('portal:preview_file', args=[self.pdf.pk]))
+        self.assertEqual(r.status_code, 302)
+
+    def test_inline_pdf_and_not_logged_as_download(self):
+        self.client.force_login(self.client_user)
+        page = self.client.get(reverse('portal:preview', args=[self.pdf.pk]))
+        self.assertEqual(page.status_code, 200)
+        r = self.client.get(reverse('portal:preview_file', args=[self.pdf.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(r['Content-Disposition'].startswith('inline'))
+        r.close()
+        self.assertEqual(DownloadLog.objects.count(), 0)
+
+    def test_non_pdf_and_restricted_are_404(self):
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(reverse('portal:preview', args=[self.xlsx.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portal:preview_file', args=[self.restricted.pk])).status_code, 404)
+
+    def test_other_users_get_404(self):
+        stranger = User.objects.create_user('nobody', password='pw-test-123')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse('portal:preview_file', args=[self.pdf.pk])).status_code, 404)
+
+    def test_project_page_shows_preview_only_for_pdfs(self):
+        self.client.force_login(self.client_user)
+        html = self.client.get(reverse('portal:project', args=['PRV'])).content.decode()
+        self.assertIn(reverse('portal:preview', args=[self.pdf.pk]), html)
+        self.assertNotIn(reverse('portal:preview', args=[self.xlsx.pk]), html)
+        self.assertNotIn(reverse('portal:preview', args=[self.restricted.pk]), html)

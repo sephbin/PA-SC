@@ -65,13 +65,46 @@ def project(request, code):
     return render(request, 'portal/project.html', {'project': project, 'issues': issues})
 
 
+def _deliverable_or_404(user, pk):
+    """Deliverable the user may see (same rules for download and preview)."""
+    d = get_object_or_404(Deliverable.objects.select_related('issue__project'), pk=pk)
+    issue, restricted_ok = _issue_or_404(user, d.issue_id)
+    if d.restricted and not restricted_ok:
+        raise Http404
+    return d
+
+
+@login_required
+@require_GET
+def preview(request, pk):
+    """Page that shows a PDF in the browser, with a download button."""
+    d = _deliverable_or_404(request.user, pk)
+    if d.ext != '.pdf':
+        raise Http404
+    return render(request, 'portal/preview.html', {'d': d, 'project': d.issue.project})
+
+
+@login_required
+@require_GET
+def preview_file(request, pk):
+    """The PDF bytes, served inline (not as an attachment). Not logged as a download."""
+    d = _deliverable_or_404(request.user, pk)
+    if d.ext != '.pdf':
+        raise Http404
+    try:
+        fh = d.file.open('rb')
+    except (OSError, ValueError):
+        raise Http404
+    resp = FileResponse(fh, content_type='application/pdf')
+    resp['Content-Disposition'] = 'inline; filename="%s"' % pathlib.PurePath(d.file.name).name.replace('"', '')
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
+
+
 @login_required
 @require_GET
 def download(request, pk):
-    d = get_object_or_404(Deliverable.objects.select_related('issue__project'), pk=pk)
-    issue, restricted_ok = _issue_or_404(request.user, d.issue_id)
-    if d.restricted and not restricted_ok:
-        raise Http404
+    d = _deliverable_or_404(request.user, pk)
     try:
         fh = d.file.open('rb')
     except (OSError, ValueError):

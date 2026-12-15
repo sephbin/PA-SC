@@ -23,6 +23,7 @@
         <li><span class="kind">{{ f.kind }}</span>
           <span class="grow">{{ f.title }}{% if f.restricted %} <span class="lock">&middot; restricted</span>{% endif %}</span>
           {% if f.size %}<span class="size">{{ f.size|filesizeformat }}</span>{% endif %}
+          {% if f.ext == '.pdf' %}<a class="btn ghost" href="{% url 'portal:preview' f.pk %}">Preview</a>{% endif %}
           <a class="btn" href="{% url 'portal:download' f.pk %}">Download</a></li>
       {% endfor %}
       </ul>

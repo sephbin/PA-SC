@@ -12,6 +12,8 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(next_page='portal:login'), name='logout'),
     path('project/<slug:code>/', views.project, name='project'),
     path('download/<int:pk>/', views.download, name='download'),
+    path('preview/<int:pk>/', views.preview, name='preview'),
+    path('preview/<int:pk>/file/', views.preview_file, name='preview_file'),
     path('viewer/<int:issue_id>/', views.viewer, name='viewer'),
     path('viewer/<int:issue_id>/<path:rel>', views.viewer, name='viewer_file'),
 ]

@@ -95,6 +95,7 @@ INSTALLED_APPS = [
 	'huginn',
 	'changeling',
 	'portal',
+	'deployer',
 
 ]
 
@@ -219,3 +220,10 @@ if not SECRET_KEY:
 		SECRET_KEY = 'dev-only-insecure-key'
 	else:
 		raise RuntimeError('No SECRET_KEY: set DJANGO_SECRET_KEY or create ~/.sc_secret_key')
+
+# Deploy button at /admin/deploy/ (see deployer/core.py). Add the command of any PythonAnywhere always-on task
+# (substring is enough, e.g. 'process_tasks') to 'always_on' and it is stopped before the deploy and started after.
+# That needs an API token in ~/.pa_api_token (Account > API token).
+SC_DEPLOY = {
+	'always_on': [],
+}

@@ -14,6 +14,7 @@ Including another URLconf
 	2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from deployer.views import deploy_page
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -28,6 +29,7 @@ from django.views.generic import RedirectView, TemplateView
 urlpatterns = [
 	# path('polls/', include('polls.urls')),
 	# path('jet/', include('jet.urls')), # jet URLS
+	path('admin/deploy/', admin.site.admin_view(deploy_page), name='deploy'),  # superusers: pull + migrate + reload
 	path('admin/', admin.site.urls), # admin site
 	path(r'markdownx/', include('markdownx.urls')),
 	path(r'articles/', include('articles.urls')),

@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Deploy</div>{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p>Stops background tasks, pulls the repos, installs requirements, migrates, collects static files, starts the
+     background tasks again, then reloads the site.</p>
+  <ul>
+    {% for r in repos %}<li>Pulls <code>{{ r }}</code> (fast-forward only)</li>{% endfor %}
+    <li>Background tasks to stop and start: {% if always_on %}{% for p in always_on %}<code>{{ p }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}none configured{% endif %}</li>
+  </ul>
+  {% if message %}<p><b style="color:{% if ok %}#2b7a2b{% else %}#b00020{% endif %}">{{ message }}</b></p>{% endif %}
+  <form method="post" id="deploy-form">{% csrf_token %}
+    <input type="submit" id="deploy-btn" class="default" value="Deploy now">
+  </form>
+  <p id="state" style="margin:14px 0;font-weight:600"></p>
+  <pre id="log" style="background:#111;color:#ddd;padding:12px;border-radius:6px;max-height:60vh;overflow:auto;white-space:pre-wrap;min-height:6em">(no deploy log yet)</pre>
+  <pre id="console" style="display:none;background:#2a1111;color:#f3c7c7;padding:12px;border-radius:6px;white-space:pre-wrap"></pre>
+</div>
+<script>
+(function () {
+  var started = {{ started|yesno:"true,false" }};
+  var btn = document.getElementById('deploy-btn'), stateEl = document.getElementById('state'),
+      logEl = document.getElementById('log'), conEl = document.getElementById('console');
+  var form = document.getElementById('deploy-form');
+  form.addEventListener('submit', function (ev) {
+    btn.disabled = true;
+    if (!confirm('Deploy now? Background tasks stop briefly and the site reloads at the end.')) { btn.disabled = false; ev.preventDefault(); }
+  });
+  function show(text, colour) { stateEl.textContent = text; stateEl.style.color = colour; }
+  function poll() {
+    fetch('?status=1', {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (d) {
+      var log = d.log || '';
+      if (log) { logEl.textContent = log; logEl.scrollTop = logEl.scrollHeight; }
+      var last = log.trim().split('\n').pop();
+      var steps = log.match(/^== .*$/gm), step = steps ? steps[steps.length - 1] : '';
+      var err = (log.match(/^ERROR: .*$/m) || [''])[0];
+      btn.disabled = !!d.running;
+      if (d.running) { show('Deploy running' + (step ? ': ' + step.slice(3) : '...'), '#8a5a00'); started = false; }
+      else if (/^FINISHED OK/.test(last)) show('Last deploy succeeded (' + last.slice(12) + ')', '#2b7a2b');
+      else if (/^FINISHED FAILED/.test(last)) show('Last deploy FAILED: ' + err, '#b00020');
+      else if (started) show('Starting...', '#8a5a00');
+      else if (d.console) show('The deploy stopped before writing its log.', '#b00020');
+      else show('No deploy has run yet.', '#666');
+      if (d.console && !d.running && !/^FINISHED OK/.test(last)) { conEl.style.display = 'block'; conEl.textContent = d.console; }
+    }).catch(function () { show('Reloading the site... (this page will reconnect)', '#8a5a00'); });
+  }
+  poll(); setInterval(poll, 2000);
+})();
+</script>
+{% endblock %}

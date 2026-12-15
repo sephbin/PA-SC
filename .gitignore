@@ -113,3 +113,10 @@ mydatabase
 strangercollective/media/*
 # separate repository (CoxArchitecture-National/muninn_dev) cloned locally; do not vendor
 strangercollective/muninn_dev/
+
+# generated roof build output (contains client deliverables)
+strangercollective/portal/roofing/site/
+# client project data for the roof builds stays out of git (only the build code is committed)
+strangercollective/portal/roofing/issues/
+strangercollective/portal/roofing/gh/
+strangercollective/portal/roofing/ifc/

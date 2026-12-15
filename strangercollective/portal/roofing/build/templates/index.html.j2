@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Stranger Collective - project deliveries</title>
+<style>{% include "_style.css.j2" %}body{max-width:860px;margin:40px auto;padding:0 16px}h1{margin-bottom:4px}.sub{color:#666;margin-bottom:28px}
+.card{border:1px solid #ddd;border-radius:8px;padding:16px 20px;margin:14px 0}.card h3{margin:0 0 4px}.tag{font-size:12px;background:#fde8e8;color:#a00;border-radius:4px;padding:1px 6px;margin-left:8px}
+a.btn{display:inline-block;margin:6px 8px 0 0;padding:7px 14px;border:1px solid #000;border-radius:6px;text-decoration:none;color:#000;font-size:14px}a.btn:hover{background:#000;color:#fff}</style></head><body>
+<h1>Project deliveries</h1><div class="sub">Generated from the Grasshopper definition. Every file here comes from the same data.</div>
+{% for p in projects %}<h2>{{ p.name }} <small>({{ p.code }})</small></h2>
+{% for i in p.issues %}<div class="card"><h3>Issue {{ i.id }}{% if i.synthetic %}<span class="tag">TEST DATA</span>{% endif %}</h3>
+<div>{{ i.date }} - {{ i.sheets }} sheets{% if i.note %} - {{ i.note }}{% endif %}</div>
+<a class="btn" href="{{ i.path }}/public/marking-plans.html">Marking plans</a>{% if i.has_pdf %}<a class="btn" href="{{ i.path }}/public/marking-plans.pdf">Marking plans PDF</a>{% endif %}
+{% if i.has_3d %}<a class="btn" href="{{ i.path }}/public/3d-model.html">3D model</a>{% endif %}<a class="btn" href="{{ i.path }}/restricted/cutting-list.html">Cutting list</a>{% if i.has_pdf %}<a class="btn" href="{{ i.path }}/restricted/cutting-list.pdf">Cutting list PDF</a>{% endif %}<a class="btn" href="{{ i.path }}/restricted/cutting-list.xlsx">Excel</a><a class="btn" href="{{ i.path }}/qa.html">QA report</a></div>
+{% endfor %}{% endfor %}
+</body></html>

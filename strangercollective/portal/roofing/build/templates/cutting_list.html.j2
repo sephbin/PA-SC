@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ project.name }} - Cutting list - {{ iss.id }}</title>
+<style>
+{% include "_style.css.j2" %}
+@page{size:A4 portrait;margin:14mm}
+body{font-size:10pt;position:relative}
+h1{font-size:16pt;margin:0 0 2mm}h2{font-size:12pt;margin:8mm 0 2mm}
+table{border-collapse:collapse;width:100%}th{background:#000;color:#fff;text-align:right;padding:1.6mm 2.5mm}th:first-child,td:first-child{text-align:left}
+td{padding:1.2mm 2.5mm;border-bottom:.2mm solid #bbb;text-align:right;font-variant-numeric:tabular-nums}
+tr.zone td{background:#eee;font-weight:700;text-align:left}
+.note{color:#555;font-size:9pt}
+</style></head><body>
+{% if issue.synthetic %}<div class="watermark">TEST DATA</div>{% endif %}
+<h1>{{ project.name }} - Cutting list</h1>
+<div class="note">Issue {{ iss.id }} &nbsp;|&nbsp; {{ iss.date }} &nbsp;|&nbsp; {{ issue.product }} &nbsp;|&nbsp; widths {{ issue.rules.min_width_mm|int }}-{{ issue.rules.max_width_mm|int }} mm &nbsp;|&nbsp; clips at {{ issue.rules.clip_spacing_mm|int }} mm &nbsp;|&nbsp; Stranger Collective Pty. Ltd.</div>
+<h2>Cut types</h2>
+<table><tr><th>Cut type</th><th>Qty</th><th>Length (mm)</th><th>End 1 width (mm)</th><th>End 2 width (mm)</th><th>Clips each</th><th>Clips total</th></tr>
+{% set cur = namespace(z='') %}
+{% for t in cut_types %}{% if t.zone != cur.z %}{% set cur.z = t.zone %}<tr class="zone"><td colspan="7">Zone {{ t.zone }}</td></tr>{% endif %}
+<tr><td>{{ t.type }}</td><td>{{ t.qty }}</td><td>{{ t.length_mm|round|int }}</td><td>{{ t.w1_mm|round|int }}</td><td>{{ t.w2_mm|round|int }}</td><td>{{ t.clips_each }}</td><td>{{ t.clips_total }}</td></tr>{% endfor %}
+<tr><td><b>Total</b></td><td><b>{{ issue.sheets|length }}</b></td><td></td><td></td><td></td><td></td><td><b>{{ cut_types|sum(attribute='clips_total') }}</b></td></tr></table>
+<h2>Sheet schedule</h2>
+<table><tr><th>Sheet</th><th>Cut type</th><th>Length (mm)</th><th>End 1 (mm)</th><th>End 2 (mm)</th><th>Clips</th></tr>
+{% for s in issue.sheets %}<tr><td>{{ s.id }}</td><td>{{ s.type }}</td><td>{{ s.length_mm|round|int }}</td><td>{{ s.w1_mm|round|int }}</td><td>{{ s.w2_mm|round|int }}</td><td>{{ s.clips }}</td></tr>{% endfor %}</table>
+</body></html>

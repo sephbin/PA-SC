@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ project.name }} - Marking plans - {{ iss.id }}</title>
+<style>
+{% include "_style.css.j2" %}
+@page{size:{{ paper_w }}mm {{ paper_h }}mm;margin:0}
+.page{position:relative;width:{{ paper_w }}mm;height:{{ paper_h }}mm;page-break-after:always;overflow:hidden;background:#fff}
+.frame{position:absolute;left:20mm;top:12mm;width:801mm;height:480mm;border:.5mm solid #000;display:flex;align-items:center;justify-content:center}
+.zone-svg .sheet{fill:none;stroke:#000;stroke-width:calc(.18mm * var(--k,1))}
+.zone-svg .end1{stroke:var(--end1)}.zone-svg .end2{stroke:var(--end2)}
+.zone-svg line{stroke-width:.5px;vector-effect:non-scaling-stroke;stroke-width:.35mm}
+.zone-svg .sheet{vector-effect:non-scaling-stroke;stroke-width:.18mm}
+.zone-svg .pg{font-family:Arial,sans-serif;font-weight:700;fill:#000}
+.zone-svg .lbl{font-family:Consolas,monospace;fill:#000}
+.zone-svg line.guide{stroke:#D97757;stroke-width:.9mm;stroke-dasharray:6mm 2mm;vector-effect:non-scaling-stroke}
+.zone-svg .glbl{font-family:Arial,sans-serif;font-weight:700;fill:#D97757}
+.tb{position:absolute;left:20mm;top:496mm;width:801mm;height:78mm;border:.5mm solid #000;display:grid;grid-template-columns:1fr 3fr 2fr;font-size:5mm}
+.tb>div{padding:4mm 6mm;border-right:.5mm solid #000}.tb>div:last-child{border-right:0}
+.tb h1{margin:0;font-size:9mm;background:#000;color:#fff;padding:3mm 5mm;display:inline-block}
+.tb .zone{font-size:8mm;font-weight:700}.tb .meta{margin-top:6mm;font-size:4.2mm;line-height:1.5}
+.logos{display:flex;flex-direction:column;gap:3mm;font-weight:800}
+.legend{position:absolute;right:32mm;top:20mm;font-size:4.2mm;background:#fff;padding:2mm 3mm}
+.legend i{display:inline-block;width:14mm;height:0;border-top:.7mm solid;vertical-align:middle;margin-right:3mm}
+</style></head><body>
+{% for z, pg in all_pages %}
+<section class="page">
+  <div class="frame">{{ pg.svg|safe }}</div>
+  <div class="legend"><div><i style="border-color:var(--end1)"></i>Sheet End 1</div><div><i style="border-color:var(--end2)"></i>Sheet End 2</div>{% if issue.guides %}<div><i style="border-color:#D97757;border-top-style:dashed"></i>Interim rafter guide</div>{% endif %}</div>
+  <div class="tb">
+    <div class="logos"><span>FIELDERS</span><span>BLUESCOPE</span><span>STRANGER COLLECTIVE</span></div>
+    <div><h1>{{ project.name }}</h1><div class="meta">{{ iss.note }}<br>Product: {{ issue.product }} &nbsp;|&nbsp; {{ pg.count }} sheets, {{ pg.types }} cut types<br>Dimensions in millimetres. Verify on site.</div></div>
+    <div><div class="zone">{{ pg.title|upper }}</div><div class="meta">{{ pg.sub }}<br>1:{{ pg.scale }} @ A1 &nbsp;|&nbsp; Sheet {{ pg.no }} of {{ pg.of }} &nbsp;|&nbsp; Issue {{ iss.id }} &nbsp;|&nbsp; {{ iss.date }}<br>Stranger Collective Pty. Ltd.</div></div>
+  </div>
+  {% if issue.synthetic %}<div class="watermark">TEST DATA</div>{% endif %}
+</section>
+{% endfor %}
+</body></html>

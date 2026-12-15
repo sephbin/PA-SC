@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>QA - {{ project.name }} - {{ iss.id }}</title>
+<style>{% include "_style.css.j2" %}body{max-width:820px;margin:30px auto;padding:0 16px}td,th{padding:6px 12px;border-bottom:1px solid #ccc;text-align:left}.pass{color:#0a7d2c;font-weight:700}.FAIL{color:#c00;font-weight:700}</style></head><body>
+<h1>QA - {{ project.name }} - issue {{ iss.id }}</h1>
+<p>Overall: <b class="{{ 'pass' if qa.ok else 'FAIL' }}">{{ 'PASS' if qa.ok else 'FAIL' }}</b></p>
+<table><tr><th>Check</th><th>Rule</th><th>Result</th></tr>{% for n,r,res in qa.checks %}<tr><td>{{ n }}</td><td>{{ r }}</td><td class="{{ res }}">{{ res }}</td></tr>{% endfor %}</table>
+{% if qa.fails %}<h2>Failures ({{ qa.fails|length }})</h2><table>{% for i,m in qa.fails %}<tr><td>{{ i }}</td><td>{{ m }}</td></tr>{% endfor %}</table>{% endif %}
+<h2>Not yet checked automatically</h2><ul>{% for p in qa.pending %}<li>{{ p }} (needs the steel model)</li>{% endfor %}</ul>
+</body></html>

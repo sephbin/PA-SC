@@ -15,6 +15,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from deployer.views import deploy_page
+from landing import views as landing_views
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -49,6 +50,7 @@ urlpatterns = [
 	path(r'muninn/', include('muninn.urls')),
 	path(r'mimir/', include('mimir.urls')),
 	path('portal/', include('portal.urls')),
+	path('splash/', landing_views.splash, name='splash'),  # 3D splash; promote to '' when approved
 	path('', RedirectView.as_view(pattern_name='portal:dashboard', permanent=False)),
 	# path(r'', include('home.urls')),
 	# path('cms/', include(wagtailadmin_urls)),

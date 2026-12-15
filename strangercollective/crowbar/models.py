@@ -154,7 +154,7 @@ class parentModel(models.Model):
 						d = coolUpdate(d, newdata)
 					except:	pass
 				elif step == "itemsInheritance":
-					items = self.muninn_dev_item_related.filter(enabled=True)
+					items = self.muninn_dev_item_related.filter(enabled=True) if hasattr(self, 'muninn_dev_item_related') else []
 					print(">>>>>>>>>", items)
 					for i in items:
 						try:
@@ -357,6 +357,15 @@ class character(parentModel):
 			print(e)
 			self.error(str(e))
 			pass
+
+
+class portrait(models.Model):
+	tags =	DataField()
+	artists =	DataField()
+	prompt =	models.TextField(max_length=9999, default="", blank=True, null=True)
+	alternateId =	models.TextField(max_length=9999, default="", blank=True, null=True)
+	image = models.ImageField(upload_to="portraits")
+
 
 for subclass in parentModel.__subclasses__():
 	post_init.connect(subclass.remember_state, sender=subclass)

@@ -274,3 +274,36 @@ def charContent(request, charID=None, page="1"):
 
 		context = {"instance":data, "dr":dr}
 		return render(request,"crowbar/content/simpleChar%s.html"%(page),context)
+
+def gallery(request):
+	return render(request, "crowbar/gallery/gallery.html",{})
+
+def serializePortrait(ob):
+	retOb = {"tags":ob.tags, "artists":ob.artists, "url":ob.image.url}
+	return retOb
+@csrf_exempt
+def galleryPost(request):
+	print(request.FILES["image"])
+	print(request.POST)
+	kwargs = dict(request.POST)
+	remKeys = []
+	newDict = {}
+	for k,v in kwargs.items():
+		if k.startswith("_"):
+			newDict[k.replace("_","")] = v[0]
+			remKeys.append(k)
+	for k in remKeys:
+		del kwargs[k]
+	kwargs.update(newDict)
+
+	print(portrait.objects.filter(alternateId = kwargs["alternateId"]).count())
+	if portrait.objects.filter(alternateId = kwargs["alternateId"]).count() < 4:
+		kwargs["image"] = image=request.FILES["image"]
+		newPortait = portrait(**kwargs).save()
+	return JsonResponse({"message":"complete"})
+
+def galleryGet(request):
+	data = portrait.objects.all()
+	data = list(map(lambda x: serializePortrait(x), data))
+	context = {"data":data}
+	return JsonResponse(context)

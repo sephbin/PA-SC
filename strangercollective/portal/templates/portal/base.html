@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Delivery portal{% endblock %} | Stranger Collective</title>
+<style>
+  :root{--ink:#1c1c1e;--mute:#6b6b70;--line:#e3e1dd;--accent:#D97757;--bg:#faf9f7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  header{background:var(--ink);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px}
+  header a{color:#fff;text-decoration:none}
+  header .brand{font-weight:600;letter-spacing:.02em}
+  header .sp{flex:1}
+  header form{margin:0}
+  header button{background:none;border:1px solid #555;color:#ddd;border-radius:5px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
+  header button:hover{border-color:var(--accent);color:#fff}
+  main{max-width:920px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:24px;margin:0 0 4px}
+  h2{font-size:18px;margin:0}
+  .sub{color:var(--mute)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .badge{font-size:12px;border-radius:99px;padding:1px 9px;background:#eee;color:var(--mute)}
+  .badge.draft{background:#fdecd9;color:#9a5410}
+  h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:18px 0 6px}
+  ul.files{list-style:none;margin:0;padding:0}
+  ul.files li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+  ul.files li:first-child{border-top:0}
+  .kind{font-size:11px;font-weight:600;border-radius:4px;padding:2px 7px;background:#f0eeea;color:#555;min-width:64px;text-align:center}
+  .grow{flex:1}
+  .size{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+  .btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;border-radius:6px;padding:6px 14px;font-size:14px;border:0;cursor:pointer}
+  .btn:hover{filter:brightness(.93)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .note{white-space:pre-line;color:#444;margin:8px 0 0}
+  .lock{font-size:12px;color:var(--mute)}
+  .empty{color:var(--mute);padding:30px 0;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="{% url 'portal:dashboard' %}">Stranger Collective &middot; Delivery portal</a>
+  <span class="sp"></span>
+  {% if user.is_authenticated %}
+    <span class="sub" style="color:#aaa;font-size:13px">{{ user.get_username }}</span>
+    <form method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button>Sign out</button></form>
+  {% endif %}
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

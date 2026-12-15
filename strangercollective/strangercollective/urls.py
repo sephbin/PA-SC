@@ -16,7 +16,6 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path, re_path
 from django.conf import settings
-from django.conf.urls import url
 from django.conf.urls.static import static
 from django.views.generic import TemplateView
 
@@ -47,6 +46,7 @@ urlpatterns = [
 	path(r'crowbar/', include('crowbar.urls')),
 	path(r'muninn/', include('muninn.urls')),
 	path(r'mimir/', include('mimir.urls')),
+	path('portal/', include('portal.urls')),
 	# path(r'', include('home.urls')),
 	# path('cms/', include(wagtailadmin_urls)),
 	# path('documents/', include(wagtaildocs_urls)),
@@ -54,6 +54,8 @@ urlpatterns = [
 	
 ]+ static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
+if getattr(settings, 'HAS_MUNINN_DEV', False):
+    urlpatterns.append(path('muninn_dev/', include('muninn_dev.urls')))
 
-# if settings.DEBUG:
-#     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

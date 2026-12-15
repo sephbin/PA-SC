@@ -24,9 +24,10 @@ REPOSITORY_ROOT = os.path.dirname(BASE_DIR)
 SECRET_KEY = '#bajg@2@=@2)$+5ha3a(g-2&y+yj2yu(y&=zj-56l)jgnav((m'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Off unless DJANGO_DEBUG=1 (or test_settings.py sets it for local development).
+DEBUG = os.environ.get('DJANGO_DEBUG', '') == '1'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['www.strangercollective.com', 'strangercollective.com', 'sephbin.pythonanywhere.com', 'localhost', '127.0.0.1']
 
 
 # Application definition
@@ -59,8 +60,8 @@ INSTALLED_APPS = [
 	# 'wagtail.core',
 	# 'wagtail.contrib.table_block',
 	# 'wagtail.api.v2',
-	'modelcluster',
-	'background_task',
+	# 'modelcluster',   # only used by the disabled Wagtail 'home' app
+	# 'background_task',  # only used by the disabled 'scrpgtest' app
 	'widget_tweaks',
 
 	'articles',
@@ -82,8 +83,15 @@ INSTALLED_APPS = [
 	'maps',
 	'huginn',
 	'changeling',
+	'portal',
 
 ]
+
+# muninn_dev is a separate (Cox) repository cloned into this folder for local work. It is not part of this
+# repo, so it is only loaded when present (never on PythonAnywhere).
+HAS_MUNINN_DEV = os.path.isdir(os.path.join(BASE_DIR, 'muninn_dev'))
+if HAS_MUNINN_DEV:
+	INSTALLED_APPS.append('muninn_dev')
 
 MIDDLEWARE = [
 	'corsheaders.middleware.CorsMiddleware',
@@ -152,8 +160,6 @@ TIME_ZONE = 'Australia/Sydney'
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 
@@ -170,6 +176,11 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'static/')
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(REPOSITORY_ROOT, 'media/')
 
+# Client delivery portal: files are kept outside the repo and outside MEDIA_ROOT, and are only served by portal.views
+PORTAL_PRIVATE_ROOT = os.environ.get('PORTAL_PRIVATE_ROOT', os.path.join(os.path.dirname(REPOSITORY_ROOT), 'portal_private'))
+LOGIN_URL = '/portal/login/'
+LOGIN_REDIRECT_URL = '/portal/'
+
 # CORS_ORIGIN_WHITELIST = (
 #	 'http://localhost:3000',
 #	 '*'
@@ -182,6 +193,8 @@ CORS_ALLOW_METHODS = (
 
 try:
 	from .test_settings import *
+	# MEDIA_URL = './media/'
+	# MEDIA_ROOT = ('./media/')
 except ImportError:
 	from .production_settings import *
 	pass

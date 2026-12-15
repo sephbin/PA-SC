@@ -1,6 +1,6 @@
 from django.urls import path
 from . import views
-from django.conf.urls import url, include
+from django.urls import include, re_path as url
 from rest_framework import routers
 
 

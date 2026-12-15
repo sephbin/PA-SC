@@ -1,0 +1,35 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<p class="sub"><a href="{% url 'portal:dashboard' %}">&larr; All projects</a></p>
+<h1>{{ project.name }}</h1>
+<p class="sub">{{ project.code }}{% if project.client %} &middot; {{ project.client }}{% endif %}</p>
+{% for row in issues %}
+  <div class="card">
+    <div class="card-head">
+      <h2>Issue {{ row.issue.ref }} <span class="sub" style="font-size:14px;font-weight:400">&middot; {{ row.issue.date|date:"j M Y" }}</span></h2>
+      {% if not row.issue.published %}<span class="badge draft">Draft - hidden from clients</span>{% endif %}
+    </div>
+    {% if row.issue.note %}<p class="note">{{ row.issue.note }}</p>{% endif %}
+    {% if row.issue.has_viewer %}
+      <h3>Interactive model</h3>
+      <ul class="files"><li><span class="kind">3D</span><span class="grow">View the roof in 3D in your browser</span>
+        <a class="btn ghost" href="{% url 'portal:viewer' row.issue.pk %}" target="_blank" rel="noopener">Open viewer</a></li></ul>
+    {% endif %}
+    {% for group, files in row.groups %}
+      <h3>{{ group }}</h3>
+      <ul class="files">
+      {% for f in files %}
+        <li><span class="kind">{{ f.kind }}</span>
+          <span class="grow">{{ f.title }}{% if f.restricted %} <span class="lock">&middot; restricted</span>{% endif %}</span>
+          {% if f.size %}<span class="size">{{ f.size|filesizeformat }}</span>{% endif %}
+          <a class="btn" href="{% url 'portal:download' f.pk %}">Download</a></li>
+      {% endfor %}
+      </ul>
+    {% endfor %}
+    {% if not row.groups and not row.issue.has_viewer %}<p class="sub">No files in this issue yet.</p>{% endif %}
+  </div>
+{% empty %}
+  <div class="empty">Nothing has been issued for this project yet.</div>
+{% endfor %}
+{% endblock %}

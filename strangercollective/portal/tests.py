@@ -1,0 +1,125 @@
+import json
+import pathlib
+import tempfile
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from .models import DownloadLog, Issue, Project, ProjectAccess
+
+User = get_user_model()
+
+
+def make_build(root):
+    """A minimal redback-cli style issue folder."""
+    d = pathlib.Path(root) / 'PESP-X' / 'A'
+    (d / 'public' / '3d').mkdir(parents=True)
+    (d / 'restricted').mkdir()
+    (d / 'models').mkdir()
+    (d / 'issue.json').write_text(json.dumps({
+        'project': {'code': 'PESP-X', 'name': 'Test roof', 'client': 'Acme'},
+        'issue': {'id': 'A', 'date': '2026-12-20', 'note': 'first issue'}}))
+    (d / 'public' / 'marking-plans.pdf').write_bytes(b'%PDF-pub')
+    (d / 'public' / '3d-model.html').write_text('<html>viewer</html>')
+    (d / 'public' / '3d' / 'roof.glb').write_bytes(b'glb')
+    (d / 'restricted' / 'cutting-list.xlsx').write_bytes(b'xlsx-secret')
+    (d / 'models' / 'roof.ifc').write_bytes(b'ifc')
+    return d
+
+
+class PortalTests(TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.priv = pathlib.Path(self._tmp.name) / 'private'
+        self.build = make_build(pathlib.Path(self._tmp.name) / 'build')
+        self.override = override_settings(PORTAL_PRIVATE_ROOT=str(self.priv))
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        call_command('import_issue', str(self.build), '--publish', verbosity=0)
+        self.project = Project.objects.get(code='PESP-X')
+        self.issue = Issue.objects.get(project=self.project, ref='A')
+        self.client_user = User.objects.create_user('client', password='pw-test-123')
+        self.other = User.objects.create_user('other', password='pw-test-123')
+        self.staff = User.objects.create_user('staff', password='pw-test-123', is_staff=True)
+
+    def dl(self, title):
+        return self.issue.deliverables.get(title=title)
+
+    def test_import_registers_downloads(self):
+        titles = set(self.issue.deliverables.values_list('title', flat=True))
+        self.assertEqual(titles, {'Marking plans', 'Cutting list', '3D model (web preview)', 'Roof'})
+        self.assertTrue(self.dl('Cutting list').restricted)
+        self.assertTrue(self.issue.has_viewer)
+        self.assertTrue(self.issue.published)
+
+    def test_login_required(self):
+        for url in (reverse('portal:dashboard'), reverse('portal:project', args=['PESP-X']),
+                    reverse('portal:download', args=[self.dl('Marking plans').pk]),
+                    reverse('portal:viewer', args=[self.issue.pk])):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertIn('/portal/login/', r['Location'])
+
+    def test_user_without_access_gets_404(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse('portal:project', args=['PESP-X'])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portal:download', args=[self.dl('Marking plans').pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portal:viewer', args=[self.issue.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('portal:dashboard')), 'Test roof')
+
+    def test_client_downloads_public_not_restricted(self):
+        ProjectAccess.objects.create(user=self.client_user, project=self.project)
+        self.client.force_login(self.client_user)
+        r = self.client.get(reverse('portal:download', args=[self.dl('Marking plans').pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b''.join(r.streaming_content), b'%PDF-pub')
+        self.assertIn('attachment', r['Content-Disposition'])
+        self.assertEqual(self.client.get(reverse('portal:download', args=[self.dl('Cutting list').pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('portal:project', args=['PESP-X'])), 'Cutting list')
+        self.assertEqual(DownloadLog.objects.filter(user=self.client_user).count(), 1)
+
+    def test_restricted_flag_unlocks_cutting_list(self):
+        ProjectAccess.objects.create(user=self.client_user, project=self.project, can_view_restricted=True)
+        self.client.force_login(self.client_user)
+        r = self.client.get(reverse('portal:download', args=[self.dl('Cutting list').pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b''.join(r.streaming_content), b'xlsx-secret')
+
+    def test_unpublished_issue_hidden_from_client_but_not_staff(self):
+        Issue.objects.filter(pk=self.issue.pk).update(published=False)
+        ProjectAccess.objects.create(user=self.client_user, project=self.project, can_view_restricted=True)
+        pk = self.dl('Marking plans').pk
+        self.client.force_login(self.client_user)
+        self.assertEqual(self.client.get(reverse('portal:download', args=[pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portal:viewer', args=[self.issue.pk])).status_code, 404)
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('portal:download', args=[pk]))
+        self.assertEqual(r.status_code, 200)
+        r.close()
+
+    def test_viewer_serves_page_and_blocks_traversal(self):
+        ProjectAccess.objects.create(user=self.client_user, project=self.project)
+        self.client.force_login(self.client_user)
+        r = self.client.get(reverse('portal:viewer', args=[self.issue.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b'viewer', b''.join(r.streaming_content))
+        r2 = self.client.get(f'/portal/viewer/{self.issue.pk}/3d/roof.glb')
+        self.assertEqual(r2.status_code, 200)
+        r2.close()
+        # restricted files are not reachable through the viewer route
+        self.assertEqual(self.client.get(f'/portal/viewer/{self.issue.pk}/../restricted/cutting-list.xlsx').status_code, 404)
+        self.assertEqual(self.client.get(f'/portal/viewer/{self.issue.pk}/%2e%2e/restricted/cutting-list.xlsx').status_code, 404)
+
+    def test_login_form_works(self):
+        r = self.client.post(reverse('portal:login'), {'username': 'client', 'password': 'pw-test-123'})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.client.get(reverse('portal:dashboard')).status_code, 200)
+
+    def test_reimport_is_idempotent(self):
+        call_command('import_issue', str(self.build), verbosity=0)
+        self.assertEqual(Issue.objects.count(), 1)
+        self.assertEqual(self.issue.deliverables.count(), 4)
+        self.assertTrue(Issue.objects.get(pk=self.issue.pk).published)

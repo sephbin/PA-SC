@@ -3,8 +3,8 @@ from .models import *
 import sys
 from django.utils.safestring import mark_safe
 from django.urls import reverse
-from django.utils.translation import ugettext_lazy as _
-from django.utils.encoding import force_text
+from django.utils.translation import gettext_lazy as _
+from django.utils.encoding import force_str as force_text
 
 m_list_display = ['enabled','enableDelete','pk','name','hasError','updated','data',]
 m_list_editable = ['enabled', 'enableDelete',]
@@ -81,3 +81,8 @@ for subclass in parentModel.__subclasses__():
 	except Exception as e:
 		adminOb = master
 	admin.site.register(subclass, adminOb)
+
+
+class extraAdmin(admin.ModelAdmin):
+	list_per_page = 500
+admin.site.register(portrait, extraAdmin)

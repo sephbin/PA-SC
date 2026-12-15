@@ -1,0 +1,18 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<h1>Your projects</h1>
+<p class="sub">Drawings, schedules and 3D models issued to you.</p>
+{% for project, issues in rows %}
+  <div class="card">
+    <div class="card-head">
+      <div><h2><a href="{% url 'portal:project' project.code %}" style="color:inherit">{{ project.name }}</a></h2>
+        <span class="sub">{{ project.code }}{% if project.client %} &middot; {{ project.client }}{% endif %}</span></div>
+      <a class="btn" href="{% url 'portal:project' project.code %}">Open</a>
+    </div>
+    {% if issues %}<p class="sub" style="margin:8px 0 0">Latest issue {{ issues.0.ref }} &middot; {{ issues.0.date|date:"j M Y" }}</p>
+    {% else %}<p class="sub" style="margin:8px 0 0">Nothing issued yet.</p>{% endif %}
+  </div>
+{% empty %}
+  <div class="empty">No projects have been shared with this account yet.</div>
+{% endfor %}
+{% endblock %}

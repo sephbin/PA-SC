@@ -1,4 +1,4 @@
-from django.conf.urls import url, include
+from django.urls import include, re_path as url
 from rest_framework import routers
 from django.urls import path
 from . import views
@@ -7,6 +7,9 @@ from . import views
 # router.register(r'characters', views.CharacterViewSet)
 
 urlpatterns = [
+	path(r'gallery/', views.gallery),
+	path(r'galleryGet/', views.galleryGet),
+	path(r'galleryPost/', views.galleryPost),
 	path(r'character/<int:charID>/<str:page>', views.charContent),
 	path(r'mcharactercreation/<str:left>/<str:right>/<str:center>/', views.splitPage),
 	path(r'mcharactercreation/<str:left>/<str:right>/', views.splitPage),

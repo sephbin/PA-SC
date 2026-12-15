@@ -52,12 +52,18 @@ class parentAdmin(AdvancedSearchAdmin):
 	hardDeleteSelected.short_description = "Hard Delete Selected"
 
 
-for subclass in parentModel.__subclasses__():
-	try:
+def createAdminModel(parentClass):
+	for subclass in parentClass.__subclasses__():
 		try:
-			adminName = str(subclass.__name__)+"_admin"
-			adminOb = getattr(sys.modules[__name__], adminName)
-		except Exception as e:
-			adminOb = parentAdmin
-		admin.site.register(subclass, adminOb)
-	except: pass
+			try:
+				adminName = str(subclass.__name__)+"_admin"
+				adminOb = getattr(sys.modules[__name__], adminName)
+			except Exception as e:
+				adminOb = parentAdmin
+			admin.site.register(subclass, adminOb)
+		except: pass
+		print(subclass.__subclasses__())
+		if subclass.__subclasses__():
+			createAdminModel(subclass)
+
+createAdminModel(parentModel)

@@ -34,6 +34,8 @@ h1, h2, h3, h4, h5, h6{
 </style>
 {% block content %}
 <div class="content">
+	<h1>{{title}}</h1>
 	{{ markdown|safe }}
+	
 </div>
 {% endblock %}

@@ -111,3 +111,5 @@ mydatabase
 *test_settings.py
 */static/*
 strangercollective/media/*
+# separate repository (CoxArchitecture-National/muninn_dev) cloned locally; do not vendor
+strangercollective/muninn_dev/

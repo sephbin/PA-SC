@@ -1,4 +1,4 @@
-from django.conf.urls import url, include
+from django.urls import include, re_path as url
 from rest_framework import routers
 from django.urls import path
 from . import views
@@ -7,8 +7,10 @@ from . import views
 # router.register(r'characters', views.CharacterViewSet)
 
 urlpatterns = [
-	path(r'', views.index),
-	path(r'<path:path>', views.index),
+	path(r'<str:root>/', views.index),
+	path(r'<str:root>/<path:path>', views.index),
 
 
 ]
+
+

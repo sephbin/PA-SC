@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>SC Characters</title>
+	<script src="https://code.jquery.com/jquery-3.4.1.min.js" integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
+	<style>
+		body{
+			background: black;
+		}
+		.image{
+			display: inline-block;
+			width: 200px;
+			height:266px;
+			background-size: contain;
+			background-position: center;
+			background-repeat: no-repeat;
+			margin: 1em;
+		}
+		.choiceWrapper{
+			line-height: 2em;
+		}
+		span.choice{
+			padding: 5px;
+			background: blueviolet;
+			cursor: pointer;
+			margin: 2px;
+		}
+		span.quant{
+			vertical-align: super;
+			font-size: smaller;
+		}
+		.hidden{
+			display: none;
+		}
+	</style>
+</head>
+<body>
+<div class="tags choiceWrapper"></div>
+<div class="artists choiceWrapper"></div>
+<div class="gallery"></div>
+</body>
+<script type="text/javascript">
+	$(document).ready(function()
+		{	
+			$.get( "/crowbar/galleryGet/", function( data ) {
+				galleryWrapper = $(".gallery");
+				tagsWrapper = $(".tags");
+				artistWrapper = $(".artists");
+				galleryData = data["data"];
+				tags = [];
+				artists=[];
+				tagsDict = {};
+				artistsDict = {};
+				$.each(galleryData,function(i,o){
+					console.log(i,o);
+					$.each(o["tags"], function(i,t){
+						// console.log(tags, t);
+						if (tags.includes(t)){
+							tagsDict[t] += 1;
+						}
+						else{
+						tags.push(t);
+						tagsDict[t] = 1;
+						// tagsWrapper.append(`<span class="choice tag" filterType="tags" val="${t}">${t}</span>`);
+				} });
+					$.each(o["artists"], function(i,t){if (artists.includes(t)){
+						artistsDict[t] += 1;
+					}else{
+						artists.push(t);
+						artistsDict[t] = 1;
+						// 
+				} });
+					
+					vartists = o["artists"].join(" ");
+					vtags = o["tags"].join(" ");
+					galleryWrapper.append(`<div class='image' artists="${vartists}" tags="${vtags}" style="background-image: url('${o["url"]}')" name="${o["name"]}"></div>`)
+
+				});
+				// GENERATE TAG & ARTIST BUTTONS
+				tags.sort();
+				artists.sort();
+				console.log(tags)
+				$.each(tags, function(i,v){tagsWrapper.append(`<span class="choice tag" filterType="tags" val="${v}">${v}<span class="quant">${tagsDict[v]}</span></span>`); });
+				$.each(artists, function(i,v){artistWrapper.append(`<span class="choice artist" filterType="artists" val="${v}">${v}<span class="quant">${artistsDict[v]}</span></span>`);});
+
+
+		});
+	});
+	
+	$(document).on("click","span.choice",function(e){
+		val = $(this).attr("val");
+		fT = $(this).attr("filterType");
+		console.log(val, fT)
+		$(".image").addClass("hidden");
+		$(`[${fT}*="${val}"]`).removeClass("hidden");
+	});
+
+</script>
+</html>

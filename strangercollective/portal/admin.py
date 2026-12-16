@@ -25,7 +25,7 @@ class ProjectAdmin(admin.ModelAdmin):
 class DeliverableInline(admin.TabularInline):
     model = Deliverable
     extra = 1
-    fields = ('title', 'file', 'restricted')
+    fields = ('title', 'file')
 
 
 @admin.register(Issue)

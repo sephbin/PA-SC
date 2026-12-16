@@ -4,6 +4,7 @@
     python manage.py import_issue <dir> --publish --client "BlueScope / Fielders"
 
 <dir> is the folder written by the roof build (build.py): issue.json, public/, restricted/.
+Every file ends up as a download for anyone with access to the project (there is no per-file restriction).
 Extra model files for the client can sit in <dir>/models/ (ifc, dxf, 3dm, 3ds ...); they are added as downloads.
 Re-running replaces the files and keeps the same issue (and its published flag).
 """
@@ -79,7 +80,7 @@ class Command(BaseCommand):
         # register the downloadable files (top level of public/ and restricted/, plus any 3D preview glb)
         issue.deliverables.all().delete()
         n = 0
-        for folder, restricted in (('public', False), ('restricted', True)):
+        for folder in ('public', 'restricted'):
             base = dest / folder
             if not base.is_dir():
                 continue
@@ -88,7 +89,7 @@ class Command(BaseCommand):
                 if p.suffix.lower() not in KIND_BY_EXT:
                     continue
                 rel = p.relative_to(dest.parent.parent).as_posix()
-                Deliverable.objects.create(issue=issue, title=title_for(p), file=rel, restricted=restricted)
+                Deliverable.objects.create(issue=issue, title=title_for(p), file=rel)
                 n += 1
         state = 'created' if created else 'updated'
         self.stdout.write(self.style.SUCCESS(

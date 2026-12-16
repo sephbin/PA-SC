@@ -16,11 +16,8 @@ mimetypes.add_type('model/gltf-binary', '.glb')
 
 
 def _access(user, project):
-    """Returns (allowed, can_view_restricted) for this user on this project."""
-    if user.is_staff:
-        return True, True
-    row = ProjectAccess.objects.filter(user=user, project=project).first()
-    return (row is not None), bool(row and row.can_view_restricted)
+    """Staff see every project; everyone else needs a ProjectAccess row (and then sees all of its files)."""
+    return user.is_staff or ProjectAccess.objects.filter(user=user, project=project).exists()
 
 
 def _visible_issues(user, project):
@@ -29,12 +26,11 @@ def _visible_issues(user, project):
 
 
 def _issue_or_404(user, issue_id):
-    """Issue the user may see, plus whether they may see restricted files. 404 (not 403) so ids don't leak."""
+    """Issue the user may see. 404 (not 403) so ids don't leak."""
     issue = get_object_or_404(Issue.objects.select_related('project'), pk=issue_id)
-    allowed, restricted_ok = _access(user, issue.project)
-    if not allowed or not (issue.published or user.is_staff):
+    if not _access(user, issue.project) or not (issue.published or user.is_staff):
         raise Http404
-    return issue, restricted_ok
+    return issue
 
 
 @login_required
@@ -52,12 +48,11 @@ def dashboard(request):
 @require_GET
 def project(request, code):
     project = get_object_or_404(Project, code=code)
-    allowed, restricted_ok = _access(request.user, project)
-    if not allowed:
+    if not _access(request.user, project):
         raise Http404
     issues = []
     for issue in _visible_issues(request.user, project):
-        files = [d for d in issue.deliverables.all() if restricted_ok or not d.restricted]
+        files = list(issue.deliverables.all())
         groups = {}
         for d in files:
             groups.setdefault(d.group, []).append(d)
@@ -83,7 +78,7 @@ def _can_manage_access(user):
 @login_required
 @require_POST
 def project_access(request, code):
-    """Add, change or remove who can see a project (the same list as in the admin)."""
+    """Add or remove who can see a project (the same list as in the admin)."""
     if not _can_manage_access(request.user):
         raise Http404
     project = get_object_or_404(Project, code=code)
@@ -93,12 +88,7 @@ def project_access(request, code):
         target = get_user_model().objects.filter(pk=int(uid), is_active=True).first()
         row = ProjectAccess.objects.filter(project=project, user_id=int(uid)).first()
         if action == 'add' and target and not target.is_staff:
-            ProjectAccess.objects.update_or_create(
-                project=project, user=target,
-                defaults={'can_view_restricted': request.POST.get('restricted') == 'on'})
-        elif action in ('restrict', 'unrestrict') and row:
-            row.can_view_restricted = action == 'unrestrict'
-            row.save(update_fields=['can_view_restricted'])
+            ProjectAccess.objects.get_or_create(project=project, user=target)
         elif action == 'remove' and row:
             row.delete()
     return redirect('portal:project', code=project.code)
@@ -119,9 +109,7 @@ def publish_issue(request, issue_id):
 def _deliverable_or_404(user, pk):
     """Deliverable the user may see (same rules for download and preview)."""
     d = get_object_or_404(Deliverable.objects.select_related('issue__project'), pk=pk)
-    issue, restricted_ok = _issue_or_404(user, d.issue_id)
-    if d.restricted and not restricted_ok:
-        raise Http404
+    _issue_or_404(user, d.issue_id)
     return d
 
 
@@ -170,7 +158,7 @@ def download(request, pk):
 @require_GET
 def viewer(request, issue_id, rel='3d-model.html'):
     """Serves the interactive 3D page (and its scripts / model files) from the issue's private folder."""
-    issue, _ = _issue_or_404(request.user, issue_id)
+    issue = _issue_or_404(request.user, issue_id)
     base = str(issue.root / 'public')
     try:
         path = safe_join(base, rel)

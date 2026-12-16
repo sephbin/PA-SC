@@ -51,7 +51,6 @@ class PortalTests(TestCase):
     def test_import_registers_downloads(self):
         titles = set(self.issue.deliverables.values_list('title', flat=True))
         self.assertEqual(titles, {'Marking plans', 'Cutting list', '3D model (web preview)', 'Roof'})
-        self.assertTrue(self.dl('Cutting list').restricted)
         self.assertTrue(self.issue.has_viewer)
         self.assertTrue(self.issue.published)
 
@@ -70,27 +69,24 @@ class PortalTests(TestCase):
         self.assertEqual(self.client.get(reverse('portal:viewer', args=[self.issue.pk])).status_code, 404)
         self.assertNotContains(self.client.get(reverse('portal:dashboard')), 'Test roof')
 
-    def test_client_downloads_public_not_restricted(self):
+    def test_anyone_with_project_access_downloads_every_file(self):
         ProjectAccess.objects.create(user=self.client_user, project=self.project)
         self.client.force_login(self.client_user)
         r = self.client.get(reverse('portal:download', args=[self.dl('Marking plans').pk]))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(b''.join(r.streaming_content), b'%PDF-pub')
         self.assertIn('attachment', r['Content-Disposition'])
-        self.assertEqual(self.client.get(reverse('portal:download', args=[self.dl('Cutting list').pk])).status_code, 404)
-        self.assertNotContains(self.client.get(reverse('portal:project', args=['PESP-X'])), 'Cutting list')
-        self.assertEqual(DownloadLog.objects.filter(user=self.client_user).count(), 1)
-
-    def test_restricted_flag_unlocks_cutting_list(self):
-        ProjectAccess.objects.create(user=self.client_user, project=self.project, can_view_restricted=True)
-        self.client.force_login(self.client_user)
-        r = self.client.get(reverse('portal:download', args=[self.dl('Cutting list').pk]))
+        r = self.client.get(reverse('portal:download', args=[self.dl('Cutting list').pk]))  # came from restricted/
         self.assertEqual(r.status_code, 200)
         self.assertEqual(b''.join(r.streaming_content), b'xlsx-secret')
+        page = self.client.get(reverse('portal:project', args=['PESP-X']))
+        self.assertContains(page, 'Cutting list')
+        self.assertNotContains(page, 'restricted')
+        self.assertEqual(DownloadLog.objects.filter(user=self.client_user).count(), 2)
 
     def test_unpublished_issue_hidden_from_client_but_not_staff(self):
         Issue.objects.filter(pk=self.issue.pk).update(published=False)
-        ProjectAccess.objects.create(user=self.client_user, project=self.project, can_view_restricted=True)
+        ProjectAccess.objects.create(user=self.client_user, project=self.project)
         pk = self.dl('Marking plans').pk
         self.client.force_login(self.client_user)
         self.assertEqual(self.client.get(reverse('portal:download', args=[pk])).status_code, 404)
@@ -165,8 +161,6 @@ class PreviewTests(TestCase):
         self.pdf.file.save('plans.pdf', ContentFile(b'%PDF-1.4 test'))
         self.xlsx = Deliverable(issue=self.issue, title='Schedule')
         self.xlsx.file.save('cut.xlsx', ContentFile(b'x'))
-        self.restricted = Deliverable(issue=self.issue, title='Secret', restricted=True)
-        self.restricted.file.save('secret.pdf', ContentFile(b'%PDF-1.4 secret'))
         self.client_user = User.objects.create_user('client', password='pw-test-123')
         ProjectAccess.objects.create(user=self.client_user, project=self.project)
 
@@ -185,10 +179,10 @@ class PreviewTests(TestCase):
         r.close()
         self.assertEqual(DownloadLog.objects.count(), 0)
 
-    def test_non_pdf_and_restricted_are_404(self):
+    def test_non_pdf_is_404(self):
         self.client.force_login(self.client_user)
         self.assertEqual(self.client.get(reverse('portal:preview', args=[self.xlsx.pk])).status_code, 404)
-        self.assertEqual(self.client.get(reverse('portal:preview_file', args=[self.restricted.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portal:preview_file', args=[self.xlsx.pk])).status_code, 404)
 
     def test_other_users_get_404(self):
         stranger = User.objects.create_user('nobody', password='pw-test-123')
@@ -200,7 +194,6 @@ class PreviewTests(TestCase):
         html = self.client.get(reverse('portal:project', args=['PRV'])).content.decode()
         self.assertIn(reverse('portal:preview', args=[self.pdf.pk]), html)
         self.assertNotIn(reverse('portal:preview', args=[self.xlsx.pk]), html)
-        self.assertNotIn(reverse('portal:preview', args=[self.restricted.pk]), html)
 
 
 class PublishTests(TestCase):
@@ -275,25 +268,19 @@ class AccessManageTests(TestCase):
     def row(self, user):
         return ProjectAccess.objects.filter(project=self.project, user=user).first()
 
-    def test_add_user_with_and_without_restricted(self):
+    def test_add_user(self):
         r = self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
         self.assertRedirects(r, reverse('portal:project', args=['ACC']))
-        self.assertFalse(self.row(self.fred).can_view_restricted)
-        self.client.post(self.url, {'action': 'add', 'user': self.ann.pk, 'restricted': 'on'})
-        self.assertTrue(self.row(self.ann).can_view_restricted)
+        self.assertIsNotNone(self.row(self.fred))
+        self.assertIsNone(self.row(self.ann))
 
-    def test_adding_twice_updates_not_duplicates(self):
+    def test_adding_twice_does_not_duplicate(self):
         self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
-        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk, 'restricted': 'on'})
+        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
         self.assertEqual(ProjectAccess.objects.filter(project=self.project, user=self.fred).count(), 1)
-        self.assertTrue(self.row(self.fred).can_view_restricted)
 
-    def test_toggle_restricted_and_remove(self):
+    def test_remove(self):
         ProjectAccess.objects.create(project=self.project, user=self.fred)
-        self.client.post(self.url, {'action': 'unrestrict', 'user': self.fred.pk})
-        self.assertTrue(self.row(self.fred).can_view_restricted)
-        self.client.post(self.url, {'action': 'restrict', 'user': self.fred.pk})
-        self.assertFalse(self.row(self.fred).can_view_restricted)
         self.client.post(self.url, {'action': 'remove', 'user': self.fred.pk})
         self.assertIsNone(self.row(self.fred))
 
@@ -333,7 +320,7 @@ class AccessManageTests(TestCase):
         self.assertEqual(ProjectAccess.objects.count(), 0)
 
     def test_page_lists_access_and_addable_users(self):
-        ProjectAccess.objects.create(project=self.project, user=self.fred, can_view_restricted=True)
+        ProjectAccess.objects.create(project=self.project, user=self.fred)
         html = self.client.get(reverse('portal:project', args=['ACC'])).content.decode()
         self.assertIn('Who can see this project', html)
         self.assertIn('fred@example.com', html)

@@ -53,8 +53,6 @@ class ProjectAccess(models.Model):
     """Gives a user access to a project. Staff can always see everything."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='portal_access')
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='access')
-    can_view_restricted = models.BooleanField(
-        default=False, help_text='Also see files marked restricted (e.g. the cutting list)')
 
     class Meta:
         unique_together = [('user', 'project')]
@@ -88,19 +86,17 @@ class Issue(models.Model):
 
 
 def deliverable_path(instance, filename):
-    folder = 'restricted' if instance.restricted else 'public'
-    return f'{instance.issue.project.code}/{instance.issue.ref}/{folder}/{pathlib.Path(filename).name}'
+    return f'{instance.issue.project.code}/{instance.issue.ref}/public/{pathlib.Path(filename).name}'
 
 
 class Deliverable(models.Model):
     issue = models.ForeignKey(Issue, on_delete=models.CASCADE, related_name='deliverables')
     title = models.CharField(max_length=200)
     file = models.FileField(upload_to=deliverable_path, storage=private_storage, max_length=300)
-    restricted = models.BooleanField(default=False, help_text='Only users with the restricted flag can download it')
     uploaded = models.DateTimeField(default=timezone.now)
 
     class Meta:
-        ordering = ['restricted', 'title']
+        ordering = ['title']
 
     def __str__(self):
         return f'{self.issue} - {self.title}'

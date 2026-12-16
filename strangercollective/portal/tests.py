@@ -258,3 +258,98 @@ class PublishTests(TestCase):
         self.client.force_login(self.client_user)  # draft is hidden from clients entirely
         html = self.client.get(reverse('portal:project', args=['PUB'])).content.decode()
         self.assertNotIn(self.url, html)
+
+
+class AccessManageTests(TestCase):
+    def setUp(self):
+        self.project = Project.objects.create(code='ACC', name='Access test')
+        self.other = Project.objects.create(code='OTH', name='Other')
+        self.issue = Issue.objects.create(project=self.project, ref='A', published=True)
+        self.url = reverse('portal:project_access', args=['ACC'])
+        self.boss = User.objects.create_superuser('boss', 'b@example.com', 'pw-test-123')
+        self.fred = User.objects.create_user('fred', 'fred@example.com', 'pw-test-123')
+        self.ann = User.objects.create_user('ann', password='pw-test-123')
+        self.staffer = User.objects.create_user('staffer', password='pw-test-123', is_staff=True)
+        self.client.force_login(self.boss)
+
+    def row(self, user):
+        return ProjectAccess.objects.filter(project=self.project, user=user).first()
+
+    def test_add_user_with_and_without_restricted(self):
+        r = self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
+        self.assertRedirects(r, reverse('portal:project', args=['ACC']))
+        self.assertFalse(self.row(self.fred).can_view_restricted)
+        self.client.post(self.url, {'action': 'add', 'user': self.ann.pk, 'restricted': 'on'})
+        self.assertTrue(self.row(self.ann).can_view_restricted)
+
+    def test_adding_twice_updates_not_duplicates(self):
+        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
+        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk, 'restricted': 'on'})
+        self.assertEqual(ProjectAccess.objects.filter(project=self.project, user=self.fred).count(), 1)
+        self.assertTrue(self.row(self.fred).can_view_restricted)
+
+    def test_toggle_restricted_and_remove(self):
+        ProjectAccess.objects.create(project=self.project, user=self.fred)
+        self.client.post(self.url, {'action': 'unrestrict', 'user': self.fred.pk})
+        self.assertTrue(self.row(self.fred).can_view_restricted)
+        self.client.post(self.url, {'action': 'restrict', 'user': self.fred.pk})
+        self.assertFalse(self.row(self.fred).can_view_restricted)
+        self.client.post(self.url, {'action': 'remove', 'user': self.fred.pk})
+        self.assertIsNone(self.row(self.fred))
+
+    def test_only_touches_this_project(self):
+        ProjectAccess.objects.create(project=self.other, user=self.fred)
+        self.client.post(self.url, {'action': 'remove', 'user': self.fred.pk})
+        self.assertTrue(ProjectAccess.objects.filter(project=self.other, user=self.fred).exists())
+
+    def test_bad_input_is_ignored(self):
+        for data in ({'action': 'add', 'user': 'abc'}, {'action': 'add', 'user': '99999'}, {'action': 'add'},
+                     {'action': 'add', 'user': self.staffer.pk}, {'action': 'bogus', 'user': self.fred.pk}):
+            self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(ProjectAccess.objects.count(), 0)
+
+    def test_inactive_user_cannot_be_added(self):
+        self.fred.is_active = False
+        self.fred.save()
+        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
+        self.assertIsNone(self.row(self.fred))
+
+    def test_clients_and_plain_staff_cannot_manage(self):
+        ProjectAccess.objects.create(project=self.project, user=self.fred)
+        for who in (self.fred, self.staffer):
+            self.client.force_login(who)
+            self.assertEqual(self.client.post(self.url, {'action': 'add', 'user': self.ann.pk}).status_code, 404)
+            self.assertEqual(self.client.post(self.url, {'action': 'remove', 'user': self.fred.pk}).status_code, 404)
+            html = self.client.get(reverse('portal:project', args=['ACC'])).content.decode()
+            self.assertNotIn('Who can see this project', html)
+            self.assertNotIn(self.url, html)
+        self.assertIsNone(self.row(self.ann))
+        self.assertIsNotNone(self.row(self.fred))
+
+    def test_anonymous_and_get_refused(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.url, {'action': 'add', 'user': self.fred.pk}).status_code, 302)
+        self.assertEqual(ProjectAccess.objects.count(), 0)
+
+    def test_page_lists_access_and_addable_users(self):
+        ProjectAccess.objects.create(project=self.project, user=self.fred, can_view_restricted=True)
+        html = self.client.get(reverse('portal:project', args=['ACC'])).content.decode()
+        self.assertIn('Who can see this project', html)
+        self.assertIn('fred@example.com', html)
+        self.assertIn('value="%d">ann' % self.ann.pk, html)       # ann is in the add list
+        self.assertNotIn('value="%d">fred' % self.fred.pk, html)  # fred already has access
+        self.assertNotIn('value="%d">staffer' % self.staffer.pk, html)
+        self.assertIn(reverse('admin:auth_user_add'), html)
+
+    def test_warns_when_published_but_nobody_has_access(self):
+        html = self.client.get(reverse('portal:project', args=['ACC'])).content.decode()
+        self.assertIn('no client has been given access', html)
+        ProjectAccess.objects.create(project=self.project, user=self.fred)
+        html = self.client.get(reverse('portal:project', args=['ACC'])).content.decode()
+        self.assertNotIn('no client has been given access', html)
+
+    def test_added_client_can_then_see_the_published_issue(self):
+        self.client.post(self.url, {'action': 'add', 'user': self.fred.pk})
+        self.client.force_login(self.fred)
+        self.assertContains(self.client.get(reverse('portal:project', args=['ACC'])), 'Issue A')

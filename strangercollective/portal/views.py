@@ -1,6 +1,7 @@
 import mimetypes
 import pathlib
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -63,9 +64,44 @@ def project(request, code):
         order = ['Drawings', 'Schedules', '3D preview', '3D models', 'Other']
         issues.append({'issue': issue, 'groups': [(g, groups[g]) for g in order if g in groups]})
     can_publish = request.user.has_perm('portal.change_issue')
-    return render(request, 'portal/project.html', {
-        'project': project, 'issues': issues, 'can_publish': can_publish,
-        'n_clients': project.access.count() if can_publish else 0})
+    ctx = {'project': project, 'issues': issues, 'can_publish': can_publish,
+           'n_clients': project.access.count() if can_publish else 0}
+    if _can_manage_access(request.user):
+        ctx['can_manage'] = True
+        ctx['access_rows'] = project.access.select_related('user').order_by('user__username')
+        ctx['addable'] = (get_user_model().objects.filter(is_active=True, is_staff=False)
+                          .exclude(portal_access__project=project).order_by('username'))
+        ctx['can_add_user'] = request.user.has_perm('auth.add_user')
+        ctx['any_published'] = any(r['issue'].published for r in issues)
+    return render(request, 'portal/project.html', ctx)
+
+
+def _can_manage_access(user):
+    return all(user.has_perm(f'portal.{a}_projectaccess') for a in ('add', 'change', 'delete'))
+
+
+@login_required
+@require_POST
+def project_access(request, code):
+    """Add, change or remove who can see a project (the same list as in the admin)."""
+    if not _can_manage_access(request.user):
+        raise Http404
+    project = get_object_or_404(Project, code=code)
+    action = request.POST.get('action')
+    uid = request.POST.get('user', '')
+    if uid.isdigit():
+        target = get_user_model().objects.filter(pk=int(uid), is_active=True).first()
+        row = ProjectAccess.objects.filter(project=project, user_id=int(uid)).first()
+        if action == 'add' and target and not target.is_staff:
+            ProjectAccess.objects.update_or_create(
+                project=project, user=target,
+                defaults={'can_view_restricted': request.POST.get('restricted') == 'on'})
+        elif action in ('restrict', 'unrestrict') and row:
+            row.can_view_restricted = action == 'unrestrict'
+            row.save(update_fields=['can_view_restricted'])
+        elif action == 'remove' and row:
+            row.delete()
+    return redirect('portal:project', code=project.code)
 
 
 @login_required

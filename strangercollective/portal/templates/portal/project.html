@@ -4,6 +4,46 @@
 <p class="sub"><a href="{% url 'portal:dashboard' %}">&larr; All projects</a></p>
 <h1>{{ project.name }}</h1>
 <p class="sub">{{ project.code }}{% if project.client %} &middot; {{ project.client }}{% endif %}</p>
+{% if can_manage %}
+<div class="card">
+  <div class="card-head"><h2>Who can see this project</h2>
+    <span class="sub" style="font-size:13px">Clients only see published issues</span></div>
+  {% if any_published and not access_rows %}<p class="warn">An issue is published, but no client has been given access yet, so nobody outside your team can see it.</p>{% endif %}
+  {% if access_rows %}
+  <table class="access" style="margin-top:12px">
+    <tr><th>User</th><th>Restricted files</th><th></th></tr>
+    {% for a in access_rows %}
+    <tr>
+      <td><b>{{ a.user.get_username }}</b>{% if a.user.email %} <span class="sub">&middot; {{ a.user.email }}</span>{% endif %}</td>
+      <td>{% if a.can_view_restricted %}Can see{% else %}<span class="sub">Hidden</span>{% endif %}
+        <form method="post" action="{% url 'portal:project_access' project.code %}">{% csrf_token %}
+          <input type="hidden" name="user" value="{{ a.user_id }}">
+          {% if a.can_view_restricted %}<button class="btn ghost sm" name="action" value="restrict">Hide</button>
+          {% else %}<button class="btn ghost sm" name="action" value="unrestrict">Allow</button>{% endif %}
+        </form></td>
+      <td class="act"><form method="post" action="{% url 'portal:project_access' project.code %}"
+          onsubmit="return confirm('Remove {{ a.user.get_username|escapejs }} from this project?')">{% csrf_token %}
+          <input type="hidden" name="user" value="{{ a.user_id }}">
+          <button class="btn danger sm" name="action" value="remove">Remove</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="sub" style="margin:12px 0 0">No client users have access yet.</p>{% endif %}
+  <form method="post" action="{% url 'portal:project_access' project.code %}" class="addrow">{% csrf_token %}
+    {% if addable %}
+      <select name="user" required aria-label="User to add">
+        <option value="">Add a user&hellip;</option>
+        {% for u in addable %}<option value="{{ u.pk }}">{{ u.get_username }}{% if u.email %} ({{ u.email }}){% endif %}</option>{% endfor %}
+      </select>
+      <label class="sub"><input type="checkbox" name="restricted"> can see restricted files (cutting list)</label>
+      <button class="btn" name="action" value="add">Add</button>
+    {% else %}
+      <span class="sub">Every client user already has access.</span>
+    {% endif %}
+    {% if can_add_user %}<a class="sub" href="{% url 'admin:auth_user_add' %}" target="_blank" rel="noopener">Create a new user in admin &rarr;</a>{% endif %}
+  </form>
+</div>
+{% endif %}
 {% for row in issues %}
   <div class="card">
     <div class="card-head">
